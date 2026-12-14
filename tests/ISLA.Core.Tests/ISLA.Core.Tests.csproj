@@ -10,5 +10,6 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <ProjectReference Include="..\..\src\ISLA.Core\ISLA.Core.csproj" />
+    <ProjectReference Include="..\..\src\ISLA.Storage\ISLA.Storage.csproj" />
   </ItemGroup>
 </Project>
