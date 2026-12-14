@@ -1,15 +1,20 @@
+using System.Globalization;
+using System.Text.Json;
 using ISLA.Core;
 using ISLA.Core.Hosting;
+using ISLA.Core.Settings;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ISLA.Storage;
 
 /// <summary>
-/// Ensures the SQLite database exists with WAL mode and schema migration tracking enabled.
+/// Ensures the SQLite database exists with WAL mode and schema migrations applied.
 /// </summary>
 public sealed class SqliteStorageInitializer(StorageOptions options) : IIslaLifecycleParticipant
 {
+    private const int InitialSchemaVersion = 1;
+
     public string Name => "Storage";
 
     public async Task InitializeAsync(CancellationToken cancellationToken)
@@ -23,8 +28,8 @@ public sealed class SqliteStorageInitializer(StorageOptions options) : IIslaLife
         await using SqliteConnection connection = new($"Data Source={options.DatabasePath}");
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
 
-        await using SqliteCommand command = connection.CreateCommand();
-        command.CommandText = """
+        await using SqliteCommand setupCommand = connection.CreateCommand();
+        setupCommand.CommandText = """
             PRAGMA journal_mode = WAL;
             PRAGMA foreign_keys = ON;
             CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -33,10 +38,153 @@ public sealed class SqliteStorageInitializer(StorageOptions options) : IIslaLife
                 applied_utc TEXT NOT NULL
             );
             """;
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        await setupCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+        await ApplyMigrationV1Async(connection, cancellationToken).ConfigureAwait(false);
     }
 
     public Task ShutdownAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    private static async Task ApplyMigrationV1Async(
+        SqliteConnection connection,
+        CancellationToken cancellationToken)
+    {
+        await using SqliteCommand checkCommand = connection.CreateCommand();
+        checkCommand.CommandText = "SELECT COUNT(1) FROM schema_migrations WHERE version = $version;";
+        checkCommand.Parameters.AddWithValue("$version", InitialSchemaVersion);
+        long count = (long)(await checkCommand.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? 0L);
+        if (count > 0)
+        {
+            return;
+        }
+
+        await using SqliteTransaction transaction = connection.BeginTransaction();
+        await using SqliteCommand migrateCommand = connection.CreateCommand();
+        migrateCommand.Transaction = transaction;
+        migrateCommand.CommandText = """
+            CREATE TABLE IF NOT EXISTS app_settings (
+                key TEXT PRIMARY KEY,
+                value_json TEXT NOT NULL,
+                updated_utc TEXT NOT NULL
+            );
+            INSERT INTO schema_migrations (version, name, applied_utc)
+            VALUES ($version, $name, $appliedUtc);
+            """;
+        migrateCommand.Parameters.AddWithValue("$version", InitialSchemaVersion);
+        migrateCommand.Parameters.AddWithValue("$name", "001_create_app_settings");
+        migrateCommand.Parameters.AddWithValue("$appliedUtc", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        await migrateCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+}
+
+/// <summary>
+/// Persists ISLA shell and app settings in the local SQLite database.
+/// </summary>
+public sealed class SqliteSettingsStore : ISettingsStore, IDisposable
+{
+    private const string ShellSettingsKey = "shell";
+    private readonly StorageOptions _options;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    public SqliteSettingsStore(StorageOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        _options = options;
+    }
+
+    public void Dispose() => _gate.Dispose();
+
+    public async Task<IslandShellSettings> LoadShellSettingsAsync(CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!File.Exists(_options.DatabasePath))
+            {
+                return new IslandShellSettings();
+            }
+
+            await using SqliteConnection connection = new($"Data Source={_options.DatabasePath}");
+            await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+
+            await using SqliteCommand ensureTable = connection.CreateCommand();
+            ensureTable.CommandText = """
+                CREATE TABLE IF NOT EXISTS app_settings (
+                    key TEXT PRIMARY KEY,
+                    value_json TEXT NOT NULL,
+                    updated_utc TEXT NOT NULL
+                );
+                """;
+            await ensureTable.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+            await using SqliteCommand query = connection.CreateCommand();
+            query.CommandText = "SELECT value_json FROM app_settings WHERE key = $key LIMIT 1;";
+            query.Parameters.AddWithValue("$key", ShellSettingsKey);
+
+            object? result = await query.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+            if (result is not string json || string.IsNullOrWhiteSpace(json))
+            {
+                return new IslandShellSettings();
+            }
+
+            return JsonSerializer.Deserialize(json, SettingsJsonContext.Default.IslandShellSettings)
+                ?? new IslandShellSettings();
+        }
+        catch (JsonException)
+        {
+            return new IslandShellSettings();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task SaveShellSettingsAsync(
+        IslandShellSettings settings,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            string? directory = Path.GetDirectoryName(_options.DatabasePath);
+            if (!string.IsNullOrWhiteSpace(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            string json = JsonSerializer.Serialize(settings, SettingsJsonContext.Default.IslandShellSettings);
+
+            await using SqliteConnection connection = new($"Data Source={_options.DatabasePath}");
+            await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+
+            await using SqliteCommand command = connection.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE IF NOT EXISTS app_settings (
+                    key TEXT PRIMARY KEY,
+                    value_json TEXT NOT NULL,
+                    updated_utc TEXT NOT NULL
+                );
+                INSERT INTO app_settings (key, value_json, updated_utc)
+                VALUES ($key, $json, $updatedUtc)
+                ON CONFLICT(key) DO UPDATE SET
+                    value_json = excluded.value_json,
+                    updated_utc = excluded.updated_utc;
+                """;
+            command.Parameters.AddWithValue("$key", ShellSettingsKey);
+            command.Parameters.AddWithValue("$json", json);
+            command.Parameters.AddWithValue("$updatedUtc", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
 }
 
 public static class StorageServiceCollectionExtensions
@@ -50,7 +198,9 @@ public static class StorageServiceCollectionExtensions
             AppPaths paths = sp.GetRequiredService<AppPaths>();
             return new StorageOptions(paths.DatabasePath);
         });
-        services.AddSingleton<IIslaLifecycleParticipant, SqliteStorageInitializer>();
+        services.AddSingleton<SqliteStorageInitializer>();
+        services.AddSingleton<IIslaLifecycleParticipant>(sp => sp.GetRequiredService<SqliteStorageInitializer>());
+        services.AddSingleton<ISettingsStore, SqliteSettingsStore>();
 
         return services;
     }
