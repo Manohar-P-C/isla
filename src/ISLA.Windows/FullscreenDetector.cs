@@ -1,6 +1,7 @@
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.UI.Shell;
+using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace ISLA.Windows;
 
@@ -64,12 +65,19 @@ public sealed unsafe class FullscreenDetector(IDisplayMonitorService monitorServ
         }
 
         PixelRect fgBounds = new(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
+        bool isZoomed = PInvoke.IsZoomed(fgHwnd);
+        nint rawStyle = PInvoke.GetWindowLongPtr(fgHwnd, WINDOW_LONG_PTR_INDEX.GWL_STYLE);
+        long captionMask = (long)WINDOW_STYLE.WS_CAPTION;
+        bool hasCaptionStyle = ((long)rawStyle & captionMask) == captionMask;
+
         return EvaluateForegroundBounds(
             fgBounds,
             monitor.Bounds,
             monitor.WorkArea,
             className,
-            notificationFullscreen);
+            notificationFullscreen,
+            isZoomed,
+            hasCaptionStyle);
     }
 
     public static ForegroundWindowAssessment EvaluateForegroundBounds(
@@ -77,7 +85,9 @@ public sealed unsafe class FullscreenDetector(IDisplayMonitorService monitorServ
         PixelRect monitorBounds,
         PixelRect workArea,
         string? className,
-        bool notificationStateFullscreen)
+        bool notificationStateFullscreen,
+        bool isZoomed = false,
+        bool hasCaptionStyle = false)
     {
         bool isShellClass = !string.IsNullOrWhiteSpace(className) &&
             IgnoredShellClasses.Any(c => string.Equals(c, className, StringComparison.OrdinalIgnoreCase));
@@ -87,6 +97,18 @@ public sealed unsafe class FullscreenDetector(IDisplayMonitorService monitorServ
             return new ForegroundWindowAssessment(false, false, className);
         }
 
+        if (notificationStateFullscreen)
+        {
+            return new ForegroundWindowAssessment(true, false, className);
+        }
+
+        // Standard maximized desktop windows (including browsers when taskbar auto-hide makes workArea == monitorBounds)
+        // retain WS_CAPTION + WS_MAXIMIZE even when their DWM resize overhang extends beyond monitorBounds.
+        if (isZoomed && hasCaptionStyle)
+        {
+            return new ForegroundWindowAssessment(false, true, className);
+        }
+
         bool coversMonitor = foregroundBounds.Width > 0
             && foregroundBounds.Height > 0
             && foregroundBounds.X <= monitorBounds.X
@@ -94,7 +116,7 @@ public sealed unsafe class FullscreenDetector(IDisplayMonitorService monitorServ
             && foregroundBounds.Right >= monitorBounds.Right
             && foregroundBounds.Bottom >= monitorBounds.Bottom;
 
-        if (notificationStateFullscreen || coversMonitor)
+        if (coversMonitor)
         {
             return new ForegroundWindowAssessment(true, false, className);
         }
@@ -106,6 +128,6 @@ public sealed unsafe class FullscreenDetector(IDisplayMonitorService monitorServ
             && foregroundBounds.Right >= workArea.Right
             && foregroundBounds.Bottom >= workArea.Bottom;
 
-        return new ForegroundWindowAssessment(false, matchesWorkArea, className);
+        return new ForegroundWindowAssessment(false, matchesWorkArea || isZoomed, className);
     }
 }

@@ -32,6 +32,7 @@ public sealed unsafe class NativeIslandWindowController : IDisposable
     private const uint VkI = 0x49;
 
     private readonly HWND _hwnd;
+    private HWND _previousForegroundHwnd;
     private SUBCLASSPROC? _subclassDelegate;
     private GCHandle _selfHandle;
     private bool _hotKeyRegistered;
@@ -104,13 +105,49 @@ public sealed unsafe class NativeIslandWindowController : IDisposable
         PInvoke.SetWindowPos(_hwnd, new HWND(-1), 0, 0, 0, 0, flags);
     }
 
+    public void EnsureTopMostIfNeeded()
+    {
+        if (!OperatingSystem.IsWindows() || _disposed)
+        {
+            return;
+        }
+
+        nint currentEx = PInvoke.GetWindowLongPtr(_hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+        long topMostMask = (long)WINDOW_EX_STYLE.WS_EX_TOPMOST;
+        if (((long)currentEx & topMostMask) == 0)
+        {
+            EnsureTopMost(activate: false);
+        }
+    }
+
     public void SetAllowActivation(bool allowActivation)
     {
+        if (AllowActivation == allowActivation || !OperatingSystem.IsWindows() || _disposed)
+        {
+            AllowActivation = allowActivation;
+            return;
+        }
+
         AllowActivation = allowActivation;
-        ApplyExtendedStyles();
+        UpdateActivationStyle();
         if (allowActivation)
         {
+            HWND currentFg = PInvoke.GetForegroundWindow();
+            if (!currentFg.IsNull && currentFg != _hwnd)
+            {
+                _previousForegroundHwnd = currentFg;
+            }
+
             PInvoke.SetForegroundWindow(_hwnd);
+        }
+        else if (!_previousForegroundHwnd.IsNull)
+        {
+            HWND prev = _previousForegroundHwnd;
+            _previousForegroundHwnd = HWND.Null;
+            if (PInvoke.GetForegroundWindow() == _hwnd && PInvoke.IsWindow(prev))
+            {
+                PInvoke.SetForegroundWindow(prev);
+            }
         }
     }
 
@@ -142,6 +179,27 @@ public sealed unsafe class NativeIslandWindowController : IDisposable
         x = 0;
         y = 0;
         return false;
+    }
+
+    public bool IsCursorOverWindow(PixelRect windowBounds)
+    {
+        if (!OperatingSystem.IsWindows() || _disposed || windowBounds.Width <= 0 || windowBounds.Height <= 0)
+        {
+            return false;
+        }
+
+        if (!TryGetCursorPosition(out int cx, out int cy))
+        {
+            return false;
+        }
+
+        if (cx < windowBounds.X || cx >= windowBounds.Right || cy < windowBounds.Y || cy >= windowBounds.Bottom)
+        {
+            return false;
+        }
+
+        HWND hit = PInvoke.WindowFromPoint(new System.Drawing.Point(cx, cy));
+        return !hit.IsNull && (hit == _hwnd || PInvoke.IsChild(_hwnd, hit));
     }
 
     public static bool IsSystemReducedMotionEnabled()
@@ -195,10 +253,16 @@ public sealed unsafe class NativeIslandWindowController : IDisposable
 
     private void ApplyExtendedStyles()
     {
+        nint currentStyle = PInvoke.GetWindowLongPtr(_hwnd, WINDOW_LONG_PTR_INDEX.GWL_STYLE);
+        long style = currentStyle;
+        style &= ~(long)(WINDOW_STYLE.WS_CAPTION | WINDOW_STYLE.WS_THICKFRAME | WINDOW_STYLE.WS_SYSMENU | WINDOW_STYLE.WS_BORDER | WINDOW_STYLE.WS_DLGFRAME);
+        style |= (long)WINDOW_STYLE.WS_POPUP;
+        PInvoke.SetWindowLongPtr(_hwnd, WINDOW_LONG_PTR_INDEX.GWL_STYLE, (nint)style);
+
         nint currentEx = PInvoke.GetWindowLongPtr(_hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
         long ex = currentEx;
         ex |= (long)WINDOW_EX_STYLE.WS_EX_TOOLWINDOW;
-        ex &= ~(long)WINDOW_EX_STYLE.WS_EX_APPWINDOW;
+        ex &= ~(long)(WINDOW_EX_STYLE.WS_EX_APPWINDOW | WINDOW_EX_STYLE.WS_EX_WINDOWEDGE | WINDOW_EX_STYLE.WS_EX_CLIENTEDGE);
 
         if (AllowActivation)
         {
@@ -210,6 +274,38 @@ public sealed unsafe class NativeIslandWindowController : IDisposable
         }
 
         PInvoke.SetWindowLongPtr(_hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, (nint)ex);
+        PInvoke.SetWindowPos(
+            _hwnd,
+            HWND.Null,
+            0,
+            0,
+            0,
+            0,
+            SET_WINDOW_POS_FLAGS.SWP_NOMOVE |
+            SET_WINDOW_POS_FLAGS.SWP_NOSIZE |
+            SET_WINDOW_POS_FLAGS.SWP_NOZORDER |
+            SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE |
+            SET_WINDOW_POS_FLAGS.SWP_FRAMECHANGED);
+    }
+
+    private void UpdateActivationStyle()
+    {
+        nint currentEx = PInvoke.GetWindowLongPtr(_hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+        long ex = currentEx;
+
+        if (AllowActivation)
+        {
+            ex &= ~(long)WINDOW_EX_STYLE.WS_EX_NOACTIVATE;
+        }
+        else
+        {
+            ex |= (long)WINDOW_EX_STYLE.WS_EX_NOACTIVATE;
+        }
+
+        if (ex != currentEx)
+        {
+            PInvoke.SetWindowLongPtr(_hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, (nint)ex);
+        }
     }
 
     private void ApplyDwmTransparency()
