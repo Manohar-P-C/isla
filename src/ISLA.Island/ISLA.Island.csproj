@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
+    <PackageReference Include="WinUIEx" />
     <ProjectReference Include="..\ISLA.Core\ISLA.Core.csproj" />
     <ProjectReference Include="..\ISLA.Windows\ISLA.Windows.csproj" />
   </ItemGroup>

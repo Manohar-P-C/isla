@@ -6,10 +6,8 @@
 
     <Grid
         x:Name="RootCanvas"
-        Background="Transparent"
-        PointerEntered="OnRootPointerEntered"
-        PointerExited="OnRootPointerExited"
-        PointerPressed="OnRootPointerPressed">
+        Background="{x:Null}"
+        RequestedTheme="Dark">
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="Escape" Invoked="OnEscapeInvoked" />
         </Grid.KeyboardAccelerators>
@@ -17,9 +15,12 @@
         <Border
             x:Name="IslandSurface"
             Background="#F20E131B"
-            BorderBrush="#2EFFFFFF"
+            BorderBrush="#33FFFFFF"
             BorderThickness="1"
-            CornerRadius="16">
+            CornerRadius="16"
+            PointerEntered="OnRootPointerEntered"
+            PointerExited="OnRootPointerExited"
+            PointerPressed="OnRootPointerPressed">
             <Grid>
                 <!-- Collapsed / Compact Strip -->
                 <Grid

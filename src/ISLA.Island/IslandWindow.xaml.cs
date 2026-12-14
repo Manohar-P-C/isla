@@ -30,8 +30,11 @@ public sealed partial class IslandWindow : Window, IDisposable
     private readonly DispatcherQueueTimer _hoverOpenTimer;
     private readonly DispatcherQueueTimer _hoverCloseTimer;
     private readonly DispatcherQueueTimer _environmentMonitorTimer;
+    private readonly DispatcherQueueTimer _pointerHoverPollTimer;
 
     private IslandShellSettings _settings;
+    private PixelRect _lastPlacedBounds;
+    private bool _isPointerHoverActive;
     private nint _hwnd;
     private bool _disposed;
 
@@ -57,7 +60,7 @@ public sealed partial class IslandWindow : Window, IDisposable
         _settings = initialSettings ?? new IslandShellSettings();
 
         InitializeComponent();
-        SystemBackdrop = new TransparentCompositionBackdrop();
+        SystemBackdrop = new WinUIEx.TransparentTintBackdrop();
 
         _hwnd = WindowNative.GetWindowHandle(this);
         ConfigurePresenter();
@@ -80,6 +83,11 @@ public sealed partial class IslandWindow : Window, IDisposable
         _environmentMonitorTimer.Interval = TimeSpan.FromMilliseconds(450);
         _environmentMonitorTimer.Tick += OnEnvironmentPollTick;
         _environmentMonitorTimer.Start();
+
+        _pointerHoverPollTimer = DispatcherQueue.CreateTimer();
+        _pointerHoverPollTimer.Interval = TimeSpan.FromMilliseconds(100);
+        _pointerHoverPollTimer.Tick += OnPointerHoverPollTick;
+        _pointerHoverPollTimer.Start();
 
         _stateController.StateChanged += OnIslandStateChanged;
         Closed += OnWindowClosed;
@@ -122,6 +130,7 @@ public sealed partial class IslandWindow : Window, IDisposable
         _hoverOpenTimer.Stop();
         _hoverCloseTimer.Stop();
         _environmentMonitorTimer.Stop();
+        _pointerHoverPollTimer.Stop();
         _stateController.StateChanged -= OnIslandStateChanged;
         _nativeController.EnvironmentChanged -= OnNativeEnvironmentChanged;
         _nativeController.ToggleHotKeyPressed -= OnToggleHotKeyPressed;
@@ -160,6 +169,8 @@ public sealed partial class IslandWindow : Window, IDisposable
 
         if (snapshot.VisualState == IslandVisualState.Hidden)
         {
+            _lastPlacedBounds = default;
+            HandlePointerExit();
             AppWindow.Hide();
             _nativeController.SetAllowActivation(false);
             return;
@@ -176,21 +187,24 @@ public sealed partial class IslandWindow : Window, IDisposable
             _settings,
             snapshot.TargetWidthDip,
             snapshot.TargetHeightDip);
-
-        _nativeController.AllowActivation = snapshot.IsKeyboardFocused;
-        _nativeController.ApplyPlacement(targetBounds, ensureTopMost: true);
+        _lastPlacedBounds = targetBounds;
 
         UpdateVisualContent(snapshot, targetMonitor);
-        AppWindow.Show(activateWindow: snapshot.IsKeyboardFocused);
 
         if (snapshot.IsKeyboardFocused)
         {
             _nativeController.SetAllowActivation(true);
+            AppWindow.Show(activateWindow: true);
+            _nativeController.ApplyPlacement(targetBounds, ensureTopMost: true);
+            _nativeController.EnsureTopMost(activate: true);
             OpenSettingsButton.Focus(FocusState.Programmatic);
         }
         else
         {
             _nativeController.SetAllowActivation(false);
+            AppWindow.Show(activateWindow: false);
+            _nativeController.ApplyPlacement(targetBounds, ensureTopMost: true);
+            _nativeController.EnsureTopMost(activate: false);
         }
 
         AnimateSurfaceEntrance(snapshot);
@@ -258,6 +272,40 @@ public sealed partial class IslandWindow : Window, IDisposable
 
     private void OnRootPointerEntered(object sender, PointerRoutedEventArgs e)
     {
+        HandlePointerEnter();
+    }
+
+    private void OnRootPointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        HandlePointerExit();
+    }
+
+    private void OnPointerHoverPollTick(DispatcherQueueTimer sender, object args)
+    {
+        if (_disposed || _stateController.Current.VisualState == IslandVisualState.Hidden)
+        {
+            return;
+        }
+
+        bool isInside = _nativeController.IsCursorOverWindow(_lastPlacedBounds);
+        if (isInside && !_isPointerHoverActive)
+        {
+            HandlePointerEnter();
+        }
+        else if (!isInside && _isPointerHoverActive)
+        {
+            HandlePointerExit();
+        }
+    }
+
+    private void HandlePointerEnter()
+    {
+        if (_isPointerHoverActive)
+        {
+            return;
+        }
+
+        _isPointerHoverActive = true;
         _hoverCloseTimer.Stop();
         _stateController.OnPointerEntered();
 
@@ -268,8 +316,14 @@ public sealed partial class IslandWindow : Window, IDisposable
         }
     }
 
-    private void OnRootPointerExited(object sender, PointerRoutedEventArgs e)
+    private void HandlePointerExit()
     {
+        if (!_isPointerHoverActive)
+        {
+            return;
+        }
+
+        _isPointerHoverActive = false;
         _hoverOpenTimer.Stop();
         _stateController.OnPointerExited();
 
@@ -342,6 +396,11 @@ public sealed partial class IslandWindow : Window, IDisposable
         if (_disposed)
         {
             return;
+        }
+
+        if (_stateController.Current.VisualState != IslandVisualState.Hidden)
+        {
+            _nativeController.EnsureTopMostIfNeeded();
         }
 
         if (_settings.FullscreenBehavior != FullscreenBehavior.KeepVisible)
