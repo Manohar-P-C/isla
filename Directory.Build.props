@@ -1,0 +1,26 @@
+<Project>
+  <PropertyGroup>
+    <IslaVersion>0.1.0</IslaVersion>
+    <Version>$(IslaVersion)</Version>
+    <AssemblyVersion>$(IslaVersion).0</AssemblyVersion>
+    <FileVersion>$(IslaVersion).0</FileVersion>
+    <InformationalVersion>$(IslaVersion)</InformationalVersion>
+
+    <Authors>ISLA Contributors</Authors>
+    <Product>ISLA</Product>
+    <Company>ISLA</Company>
+    <Copyright>Copyright (c) 2026 ISLA Contributors</Copyright>
+
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+
+    <WindowsSdkPackageVersion>10.0.26100.52</WindowsSdkPackageVersion>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+</Project>
