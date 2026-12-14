@@ -1,0 +1,15 @@
+<Project Sdk="WixToolset.Sdk/7.0.1">
+  <PropertyGroup>
+    <OutputType>Package</OutputType>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <AcceptEula>wix7</AcceptEula>
+    <SuppressIces>ICE03;ICE91</SuppressIces>
+    <OutputName>ISLA-$(IslaVersion)</OutputName>
+    <HarvestedWxsPath Condition="'$(HarvestedWxsPath)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts\wix\HarvestedFiles.wxs</HarvestedWxsPath>
+    <DefineConstants>IslaVersion=$(IslaVersion);IconPath=$(MSBuildThisFileDirectory)..\..\assets\isla.ico</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(HarvestedWxsPath)" Condition="Exists('$(HarvestedWxsPath)')" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,63 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+    Name="ISLA"
+    Manufacturer="ISLA Contributors"
+    Version="$(var.IslaVersion).0"
+    UpgradeCode="4f8b92c1-7d3e-4a16-9b5a-8c2d6e0f3a19"
+    Scope="perUser">
+
+    <MajorUpgrade
+      AllowSameVersionUpgrades="yes"
+      DowngradeErrorMessage="A newer version of ISLA is already installed." />
+
+    <MediaTemplate EmbedCab="yes" CompressionLevel="mszip" />
+
+    <Icon Id="IslaAppIcon" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="IslaAppIcon" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/Manohar-P-C/isla" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="INSTALLFOLDER" Name="ISLA">
+        <Component Id="InstallFolderRegistry" Guid="a8f3d210-4b92-4e77-92d5-1e4a90b771c3">
+          <CreateFolder />
+          <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+          <RegistryValue
+            Root="HKCU"
+            Key="Software\ISLA"
+            Name="InstallPath"
+            Type="string"
+            Value="[INSTALLFOLDER]"
+            KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="IslaProgramMenuFolder" Name="ISLA">
+        <Component Id="StartMenuShortcutComponent" Guid="7e61b4f2-9283-4b88-8c53-0d14c9d3f4a8">
+          <Shortcut
+            Id="IslaStartMenuShortcut"
+            Name="ISLA"
+            Description="ISLA Desktop Companion"
+            Target="[INSTALLFOLDER]ISLA.exe"
+            WorkingDirectory="INSTALLFOLDER"
+            Icon="IslaAppIcon" />
+          <RemoveFolder Id="RemoveProgramMenuFolder" On="uninstall" />
+          <RegistryValue
+            Root="HKCU"
+            Key="Software\ISLA"
+            Name="StartMenuShortcut"
+            Type="integer"
+            Value="1"
+            KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="MainFeature" Title="ISLA" Level="1">
+      <ComponentGroupRef Id="PublishedAppFiles" />
+      <ComponentRef Id="InstallFolderRegistry" />
+      <ComponentRef Id="StartMenuShortcutComponent" />
+    </Feature>
+  </Package>
+</Wix>
