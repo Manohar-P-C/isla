@@ -1,0 +1,21 @@
+<Window
+    x:Class="ISLA.App.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="ISLA">
+    <Grid Padding="24" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock
+            x:Name="TitleText"
+            Grid.Row="0"
+            Style="{StaticResource TitleTextBlockStyle}"
+            Text="ISLA" />
+        <TextBlock
+            x:Name="VersionText"
+            Grid.Row="1"
+            Style="{StaticResource BodyTextBlockStyle}" />
+    </Grid>
+</Window>

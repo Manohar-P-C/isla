@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>ISLA</AssemblyName>
+    <RootNamespace>ISLA.App</RootNamespace>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\isla.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\assets\isla.ico" Link="Assets\isla.ico" />
+    <Manifest Include="$(ApplicationManifest)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
+    <ProjectReference Include="..\ISLA.Core\ISLA.Core.csproj" />
+    <ProjectReference Include="..\ISLA.Island\ISLA.Island.csproj" />
+    <ProjectReference Include="..\ISLA.Storage\ISLA.Storage.csproj" />
+    <ProjectReference Include="..\ISLA.Updates\ISLA.Updates.csproj" />
+    <ProjectReference Include="..\ISLA.Windows\ISLA.Windows.csproj" />
+  </ItemGroup>
+</Project>
