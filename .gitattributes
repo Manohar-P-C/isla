@@ -1,0 +1,32 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# Windows scripts and batch files should keep CRLF
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# C# / XML / JSON / Markdown / YAML
+*.cs text eol=lf
+*.csproj text eol=lf
+*.wixproj text eol=lf
+*.props text eol=lf
+*.targets text eol=lf
+*.sln text eol=lf
+*.slnx text eol=lf
+*.xaml text eol=lf
+*.wxs text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+
+# Binary files
+*.png binary
+*.ico binary
+*.jpg binary
+*.webp binary
+*.ttf binary
+*.woff2 binary
+*.exe binary
+*.dll binary

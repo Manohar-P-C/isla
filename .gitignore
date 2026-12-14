@@ -1,0 +1,66 @@
+# Build results
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+dist/
+artifacts/
+
+# Visual Studio / Rider / VS Code
+.vs/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+
+# .NET / NuGet / Test results
+project.lock.json
+project.fragment.lock.json
+artifacts/
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+*.nupkg
+*.snupkg
+.dotnet/
+
+# Packaging / Installers / WiX
+*.wixobj
+*.wixpdb
+*.msi
+*.msix
+*.appx
+*.cer
+AppPackages/
+BundleArtifacts/
+
+# Node / PWA (phone-companion)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+
+# Local secrets / environment / OS files
+.env
+.env.*
+Thumbs.db
+Desktop.ini
+*.tmp
+*.bak
