@@ -16,7 +16,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Include="..\..\assets\isla.ico" Link="Assets\isla.ico" />
+    <Content Include="..\..\assets\isla.ico" Link="Assets\isla.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Manifest Include="$(ApplicationManifest)" />
   </ItemGroup>
 

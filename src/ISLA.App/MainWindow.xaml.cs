@@ -1,10 +1,14 @@
 using System.Diagnostics;
 using ISLA.Core;
+using ISLA.Core.Settings;
+using ISLA.Island;
 using ISLA.Updates;
 using ISLA.Windows;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 using Windows.System;
@@ -19,40 +23,91 @@ public sealed partial class MainWindow : Window, IDisposable
     private readonly AppInfo _appInfo;
     private readonly AppPaths _paths;
     private readonly UpdateCoordinator _updateCoordinator;
+    private readonly IDisplayMonitorService _monitorService;
+    private readonly IslandWindow _islandWindow;
+    private readonly IslandSettingsCoordinator _settingsCoordinator;
     private readonly ILogger<MainWindow> _logger;
     private readonly CancellationTokenSource _lifetimeCts = new();
+
     private ReleaseInfo? _availableRelease;
-    private bool _suppressStartupToggleEvent;
+    private bool _suppressEvents;
+    private bool _allowClose;
     private bool _disposed;
 
     public MainWindow(
         AppInfo appInfo,
         AppPaths paths,
         UpdateCoordinator updateCoordinator,
+        IDisplayMonitorService monitorService,
+        IslandWindow islandWindow,
+        IslandSettingsCoordinator settingsCoordinator,
         ILogger<MainWindow> logger)
     {
         ArgumentNullException.ThrowIfNull(appInfo);
         ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(updateCoordinator);
+        ArgumentNullException.ThrowIfNull(monitorService);
+        ArgumentNullException.ThrowIfNull(islandWindow);
+        ArgumentNullException.ThrowIfNull(settingsCoordinator);
         ArgumentNullException.ThrowIfNull(logger);
 
         _appInfo = appInfo;
         _paths = paths;
         _updateCoordinator = updateCoordinator;
+        _monitorService = monitorService;
+        _islandWindow = islandWindow;
+        _settingsCoordinator = settingsCoordinator;
         _logger = logger;
 
         InitializeComponent();
         ConfigureWindowChrome();
         PopulateInitialState();
+
+        _settingsCoordinator.SettingsChanged += OnSettingsCoordinatorChanged;
+        AppWindow.Closing += OnAppWindowClosing;
         Closed += OnWindowClosed;
+
         _ = RunStartupUpdateCheckAsync();
+    }
+
+    public event EventHandler<ReleaseInfo?>? UpdateAvailabilityChanged;
+    public event EventHandler? ExitAppRequested;
+
+    public void ShowAndActivate()
+    {
+        RefreshMonitorOptions();
+        SyncUiFromSettings(_settingsCoordinator.CurrentSettings);
+        AppWindow.Show();
+        Activate();
+    }
+
+    public void ForceClose()
+    {
+        _allowClose = true;
+        Close();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _settingsCoordinator.SettingsChanged -= OnSettingsCoordinatorChanged;
+        _lifetimeCts.Cancel();
+        _lifetimeCts.Dispose();
     }
 
     private void ConfigureWindowChrome()
     {
         Title = $"{_appInfo.ProductName} v{_appInfo.VersionText}";
         SystemBackdrop = new MicaBackdrop();
-        AppWindow.Resize(new SizeInt32(640, 520));
+
+        DisplayMonitorInfo? primary = _monitorService.GetTargetMonitor(null);
+        int maxHeight = primary is not null ? Math.Max(520, primary.WorkArea.Height - 40) : 760;
+        AppWindow.Resize(new SizeInt32(680, Math.Min(760, maxHeight)));
 
         string iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "isla.ico");
         if (File.Exists(iconPath))
@@ -70,8 +125,11 @@ public sealed partial class MainWindow : Window, IDisposable
         SubtitleText.Text = $"Version v{_appInfo.VersionText}  •  {mode}";
         UpdateStatusText.Text = $"Installed version: v{_appInfo.VersionText}. Automatic update checks are enabled.";
 
+        RefreshMonitorOptions();
+        SyncUiFromSettings(_settingsCoordinator.CurrentSettings);
+
         string? packagedExe = WindowsUpdateInstaller.ResolvePackagedExecutable();
-        _suppressStartupToggleEvent = true;
+        _suppressEvents = true;
         try
         {
             LaunchAtStartupToggle.IsOn = WindowsStartupManager.IsEnabled();
@@ -82,8 +140,180 @@ public sealed partial class MainWindow : Window, IDisposable
         }
         finally
         {
-            _suppressStartupToggleEvent = false;
+            _suppressEvents = false;
         }
+    }
+
+    private void RefreshMonitorOptions()
+    {
+        _suppressEvents = true;
+        try
+        {
+            string? selectedTag = _settingsCoordinator.CurrentSettings.PreferredMonitorDeviceName;
+            DisplayMonitorCombo.Items.Clear();
+            DisplayMonitorCombo.Items.Add(new ComboBoxItem
+            {
+                Content = "Primary Display (Auto)",
+                Tag = string.Empty,
+            });
+
+            int selectedIndex = 0;
+            IReadOnlyList<DisplayMonitorInfo> monitors = _monitorService.GetMonitors();
+            for (int i = 0; i < monitors.Count; i++)
+            {
+                DisplayMonitorInfo monitor = monitors[i];
+                DisplayMonitorCombo.Items.Add(new ComboBoxItem
+                {
+                    Content = monitor.FriendlyLabel,
+                    Tag = monitor.DeviceName,
+                });
+
+                if (!string.IsNullOrWhiteSpace(selectedTag) &&
+                    string.Equals(monitor.DeviceName, selectedTag, StringComparison.OrdinalIgnoreCase))
+                {
+                    selectedIndex = i + 1;
+                }
+            }
+
+            DisplayMonitorCombo.SelectedIndex = selectedIndex;
+        }
+        finally
+        {
+            _suppressEvents = false;
+        }
+    }
+
+    private void SyncUiFromSettings(IslandShellSettings settings)
+    {
+        _suppressEvents = true;
+        try
+        {
+            ShowIslandToggle.IsOn = settings.IsEnabled;
+            HoverToExpandToggle.IsOn = settings.HoverToExpand;
+            AutoHideToggle.IsOn = settings.AutoHideWhenIdle;
+            ReducedMotionToggle.IsOn = settings.ReducedMotion;
+
+            PlacementModeCombo.SelectedIndex = settings.PlacementMode == IslandPlacementMode.TopEdgeNotch ? 1 : 0;
+            FullscreenBehaviorCombo.SelectedIndex = settings.FullscreenBehavior switch
+            {
+                FullscreenBehavior.KeepCompact => 1,
+                FullscreenBehavior.KeepVisible => 2,
+                _ => 0,
+            };
+
+            HorizontalOffsetSlider.Value = settings.HorizontalOffsetDip;
+            TopOffsetSlider.Value = settings.TopOffsetDip;
+            TopOffsetSlider.IsEnabled = settings.PlacementMode == IslandPlacementMode.Floating;
+            HorizontalOffsetLabel.Text = $"Horizontal Offset: {settings.HorizontalOffsetDip:0} DIPs";
+            TopOffsetLabel.Text = settings.PlacementMode == IslandPlacementMode.TopEdgeNotch
+                ? "Top Margin: 0 DIPs (Notch mode)"
+                : $"Top Margin: {settings.TopOffsetDip:0} DIPs";
+        }
+        finally
+        {
+            _suppressEvents = false;
+        }
+    }
+
+    private void OnSettingsCoordinatorChanged(object? sender, IslandShellSettings settings)
+    {
+        DispatcherQueue.TryEnqueue(() => SyncUiFromSettings(settings));
+    }
+
+    private void OnShellToggleChanged(object sender, RoutedEventArgs e)
+    {
+        if (_suppressEvents)
+        {
+            return;
+        }
+
+        ApplyAndPersistSettings(_settingsCoordinator.CurrentSettings with
+        {
+            IsEnabled = ShowIslandToggle.IsOn,
+            HoverToExpand = HoverToExpandToggle.IsOn,
+            AutoHideWhenIdle = AutoHideToggle.IsOn,
+            ReducedMotion = ReducedMotionToggle.IsOn,
+        });
+    }
+
+    private void OnPlacementModeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressEvents || PlacementModeCombo.SelectedItem is not ComboBoxItem item)
+        {
+            return;
+        }
+
+        IslandPlacementMode mode = string.Equals(item.Tag as string, "TopEdgeNotch", StringComparison.Ordinal)
+            ? IslandPlacementMode.TopEdgeNotch
+            : IslandPlacementMode.Floating;
+
+        ApplyAndPersistSettings(_settingsCoordinator.CurrentSettings with
+        {
+            PlacementMode = mode,
+        });
+    }
+
+    private void OnDisplayMonitorChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressEvents || DisplayMonitorCombo.SelectedItem is not ComboBoxItem item)
+        {
+            return;
+        }
+
+        string? deviceName = item.Tag as string;
+        ApplyAndPersistSettings(_settingsCoordinator.CurrentSettings with
+        {
+            PreferredMonitorDeviceName = string.IsNullOrWhiteSpace(deviceName) ? null : deviceName,
+        });
+    }
+
+    private void OnFullscreenBehaviorChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressEvents || FullscreenBehaviorCombo.SelectedItem is not ComboBoxItem item)
+        {
+            return;
+        }
+
+        FullscreenBehavior behavior = (item.Tag as string) switch
+        {
+            "KeepCompact" => FullscreenBehavior.KeepCompact,
+            "KeepVisible" => FullscreenBehavior.KeepVisible,
+            _ => FullscreenBehavior.Hide,
+        };
+
+        ApplyAndPersistSettings(_settingsCoordinator.CurrentSettings with
+        {
+            FullscreenBehavior = behavior,
+        });
+    }
+
+    private void OnOffsetsSliderChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (_suppressEvents)
+        {
+            return;
+        }
+
+        HorizontalOffsetLabel.Text = $"Horizontal Offset: {HorizontalOffsetSlider.Value:0} DIPs";
+        TopOffsetLabel.Text = _settingsCoordinator.CurrentSettings.PlacementMode == IslandPlacementMode.TopEdgeNotch
+            ? "Top Margin: 0 DIPs (Notch mode)"
+            : $"Top Margin: {TopOffsetSlider.Value:0} DIPs";
+
+        ApplyAndPersistSettings(_settingsCoordinator.CurrentSettings with
+        {
+            HorizontalOffsetDip = HorizontalOffsetSlider.Value,
+            TopOffsetDip = TopOffsetSlider.Value,
+        });
+    }
+
+    private void OnToggleIslandPreviewClick(object sender, RoutedEventArgs e)
+    {
+        _islandWindow.ToggleFromExternalCommand();
+    }
+
+    private void ApplyAndPersistSettings(IslandShellSettings next)
+    {
+        _ = _settingsCoordinator.UpdateSettingsAsync(next, _lifetimeCts.Token);
     }
 
     private async Task RunStartupUpdateCheckAsync()
@@ -140,6 +370,7 @@ public sealed partial class MainWindow : Window, IDisposable
             {
                 case UpdateCheckStatus.UpToDate:
                     _availableRelease = null;
+                    UpdateAvailabilityChanged?.Invoke(this, null);
                     if (userInitiated)
                     {
                         UpdateStatusText.Text = result.Message;
@@ -148,6 +379,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
                 case UpdateCheckStatus.UpdateAvailable:
                     _availableRelease = result.AvailableRelease;
+                    UpdateAvailabilityChanged?.Invoke(this, _availableRelease);
                     UpdateStatusText.Text = result.CanSelfUpgrade
                         ? $"{result.Message} Click 'Install Update & Restart' to upgrade automatically without uninstalling."
                         : $"{result.Message} Open the release page or install via ISLA's MSI package to enable in-app upgrades.";
@@ -205,7 +437,7 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             await _updateCoordinator.InstallUpdateAsync(
                 _availableRelease,
-                requestAppExit: () => DispatcherQueue.TryEnqueue(Close),
+                requestAppExit: () => DispatcherQueue.TryEnqueue(() => ExitAppRequested?.Invoke(this, EventArgs.Empty)),
                 progress: progress,
                 cancellationToken: _lifetimeCts.Token);
         }
@@ -241,7 +473,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void OnLaunchAtStartupToggled(object sender, RoutedEventArgs e)
     {
-        if (_suppressStartupToggleEvent)
+        if (_suppressEvents)
         {
             return;
         }
@@ -259,9 +491,9 @@ public sealed partial class MainWindow : Window, IDisposable
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             LogUiOperationFailed(_logger, ex, "toggle Windows startup");
-            _suppressStartupToggleEvent = true;
+            _suppressEvents = true;
             LaunchAtStartupToggle.IsOn = !LaunchAtStartupToggle.IsOn;
-            _suppressStartupToggleEvent = false;
+            _suppressEvents = false;
         }
     }
 
@@ -281,16 +513,21 @@ public sealed partial class MainWindow : Window, IDisposable
         }
     }
 
-    public void Dispose()
+    private void OnExitIslaClick(object sender, RoutedEventArgs e)
     {
-        if (_disposed)
+        ExitAppRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (_allowClose)
         {
             return;
         }
 
-        _disposed = true;
-        _lifetimeCts.Cancel();
-        _lifetimeCts.Dispose();
+        // Keep the floating island and system tray running when closing the settings window.
+        args.Cancel = true;
+        sender.Hide();
     }
 
     private void OnWindowClosed(object sender, WindowEventArgs args)

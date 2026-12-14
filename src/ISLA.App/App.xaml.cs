@@ -1,20 +1,31 @@
 using ISLA.Core;
 using ISLA.Core.Hosting;
+using ISLA.Core.Island;
+using ISLA.Core.Settings;
+using ISLA.Island;
 using ISLA.Storage;
 using ISLA.Updates;
+using ISLA.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
+using WinRT.Interop;
 
 namespace ISLA.App;
 
 /// <summary>
-/// Application entry point for ISLA, configuring DI, lifecycle isolation, and the host window.
+/// Application entry point for ISLA, configuring DI, lifecycle isolation, island shell, tray icon, and host settings window.
 /// </summary>
 public sealed partial class App : Application, IDisposable
 {
+    private const string SingleInstanceMutexName = @"Local\ISLA-Desktop-SingleInstance";
+
+    private Mutex? _singleInstanceMutex;
     private ServiceProvider? _services;
     private MainWindow? _mainWindow;
+    private IslandWindow? _islandWindow;
+    private TrayIconController? _trayIcon;
+    private bool _isShuttingDown;
     private bool _disposed;
 
     public App()
@@ -25,10 +36,22 @@ public sealed partial class App : Application, IDisposable
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
+        _singleInstanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out bool createdNew);
+        if (!createdNew)
+        {
+            _singleInstanceMutex.Dispose();
+            _singleInstanceMutex = null;
+            Exit();
+            return;
+        }
+
         ServiceCollection services = new();
         services.AddIslaCore();
         services.AddIslaStorage();
         services.AddIslaUpdates();
+        services.AddIslaWindows();
+        services.AddIslaIsland();
+        services.AddSingleton<IslandSettingsCoordinator>();
         services.AddSingleton<MainWindow>();
 
         _services = services.BuildServiceProvider();
@@ -44,9 +67,24 @@ public sealed partial class App : Application, IDisposable
             LogLifecycleWarning(logger, initSummary.Failed.Count);
         }
 
+        _islandWindow = _services.GetRequiredService<IslandWindow>();
         _mainWindow = _services.GetRequiredService<MainWindow>();
-        _mainWindow.Closed += OnMainWindowClosed;
-        _mainWindow.Activate();
+
+        IslandSettingsCoordinator settingsCoordinator = _services.GetRequiredService<IslandSettingsCoordinator>();
+        await settingsCoordinator.LoadAndApplyAsync();
+
+        WireShellEvents(settingsCoordinator);
+        InitializeTrayIcon();
+
+        _mainWindow.ExitAppRequested += (_, _) => _ = ShutdownAndExitAsync();
+
+        bool startMinimized = Environment.GetCommandLineArgs()
+            .Any(arg => string.Equals(arg, "--minimized", StringComparison.OrdinalIgnoreCase));
+
+        if (!startMinimized)
+        {
+            _mainWindow.ShowAndActivate();
+        }
     }
 
     public void Dispose()
@@ -57,25 +95,107 @@ public sealed partial class App : Application, IDisposable
         }
 
         _disposed = true;
+        _trayIcon?.Dispose();
+        _trayIcon = null;
+        _islandWindow?.Dispose();
+        _islandWindow = null;
+        _mainWindow?.Dispose();
+        _mainWindow = null;
         _services?.Dispose();
         _services = null;
+        _singleInstanceMutex?.Dispose();
+        _singleInstanceMutex = null;
     }
 
-    private async void OnMainWindowClosed(object sender, WindowEventArgs args)
+    private void WireShellEvents(IslandSettingsCoordinator settingsCoordinator)
     {
-        if (_services is null)
+        if (_islandWindow is null || _mainWindow is null)
         {
             return;
         }
 
+        _islandWindow.OpenSettingsRequested += (_, _) => _mainWindow.ShowAndActivate();
+        _islandWindow.TogglePlacementModeRequested += (_, mode) =>
+        {
+            IslandShellSettings next = settingsCoordinator.CurrentSettings with
+            {
+                PlacementMode = mode,
+            };
+            _ = settingsCoordinator.UpdateSettingsAsync(next);
+        };
+
+        _mainWindow.UpdateAvailabilityChanged += (_, release) =>
+        {
+            if (release is not null)
+            {
+                _islandWindow.SetStatus(
+                    IslandStatusKind.Active,
+                    $"Update {release.TagName}",
+                    $"ISLA {release.TagName} is ready to install in Settings.");
+            }
+            else
+            {
+                _islandWindow.SetStatus(
+                    IslandStatusKind.Idle,
+                    "ISLA",
+                    "Desktop companion ready");
+            }
+        };
+    }
+
+    private void InitializeTrayIcon()
+    {
+        if (_mainWindow is null || _services is null)
+        {
+            return;
+        }
+
+        nint ownerHwnd = WindowNative.GetWindowHandle(_mainWindow);
+        string iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "isla.ico");
+        _trayIcon = new TrayIconController(ownerHwnd, iconPath);
+
+        IslandSettingsCoordinator settingsCoordinator = _services.GetRequiredService<IslandSettingsCoordinator>();
+        _trayIcon.ToggleIslandRequested += (_, _) =>
+        {
+            _mainWindow.DispatcherQueue.TryEnqueue(() =>
+            {
+                IslandShellSettings current = settingsCoordinator.CurrentSettings;
+                _ = settingsCoordinator.UpdateSettingsAsync(current with { IsEnabled = !current.IsEnabled });
+            });
+        };
+        _trayIcon.OpenSettingsRequested += (_, _) =>
+        {
+            _mainWindow.DispatcherQueue.TryEnqueue(_mainWindow.ShowAndActivate);
+        };
+        _trayIcon.ExitRequested += (_, _) =>
+        {
+            _mainWindow.DispatcherQueue.TryEnqueue(() => _ = ShutdownAndExitAsync());
+        };
+    }
+
+    private async Task ShutdownAndExitAsync()
+    {
+        if (_isShuttingDown)
+        {
+            return;
+        }
+
+        _isShuttingDown = true;
         try
         {
-            IslaLifecycleCoordinator lifecycle = _services.GetRequiredService<IslaLifecycleCoordinator>();
-            await lifecycle.ShutdownAllAsync();
+            if (_services is not null)
+            {
+                IslaLifecycleCoordinator lifecycle = _services.GetRequiredService<IslaLifecycleCoordinator>();
+                await lifecycle.ShutdownAllAsync();
+            }
+
+            _mainWindow?.ForceClose();
+            _islandWindow?.Close();
         }
         finally
         {
             Dispose();
+            Exit();
         }
     }
 
