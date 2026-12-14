@@ -15,8 +15,8 @@
 
 ## Milestone 0 --- Project discovery and reference audit
 
--   [ ] Confirm target Windows versions and x64 support.
--   [ ] Confirm installed Visual Studio / Windows SDK / .NET tooling.
+-   [x] Confirm target Windows versions and x64 support.
+-   [x] Confirm installed Visual Studio / Windows SDK / .NET tooling.
 -   [ ] Inspect the available NotchPixel version and make a feature
     inventory.
 -   [ ] Capture reference screenshots for every accessible module and
@@ -28,8 +28,8 @@
 -   [ ] Record animation timing, easing, and interruption behavior.
 -   [ ] Record startup, settings, persistence, multi-monitor, DPI, and
     fullscreen behavior.
--   [ ] Create a feature-to-ISLA parity matrix.
--   [ ] Record uncertain or unavailable reference behaviors as open
+-   [x] Create a feature-to-ISLA parity matrix.
+-   [x] Record uncertain or unavailable reference behaviors as open
     questions.
 
 **Exit criteria:** Reference inventory and measurable first-milestone
@@ -37,17 +37,17 @@ specification are reviewed.
 
 ## Milestone 1 --- Repository and application foundation
 
--   [ ] Create Git repository and initial `main` branch.
--   [ ] Create solution and modular project structure.
--   [ ] Pin .NET, Windows App SDK, and package versions.
--   [ ] Configure nullable reference types, analyzers, formatting, and
+-   [x] Create Git repository and initial `main` branch.
+-   [x] Create solution and modular project structure.
+-   [x] Pin .NET, Windows App SDK, and package versions.
+-   [x] Configure nullable reference types, analyzers, formatting, and
     build warnings.
--   [ ] Add dependency injection and application startup lifecycle.
--   [ ] Add structured logging with privacy-safe defaults.
--   [ ] Add CI build and test workflow.
--   [ ] Add README with setup, build, run, and troubleshooting
+-   [x] Add dependency injection and application startup lifecycle.
+-   [x] Add structured logging with privacy-safe defaults.
+-   [x] Add CI build and test workflow.
+-   [x] Add README with setup, build, run, and troubleshooting
     instructions.
--   [ ] Add architecture decision record for major technology choices.
+-   [x] Add architecture decision record for major technology choices.
 
 **Exit criteria:** Clean checkout builds and launches a minimal ISLA
 app.
