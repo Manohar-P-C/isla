@@ -10,7 +10,10 @@
     <Product>ISLA</Product>
     <Company>ISLA</Company>
     <Copyright>Copyright (c) 2026 ISLA Contributors</Copyright>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
 
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -18,8 +21,6 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
-    <Deterministic>true</Deterministic>
   </PropertyGroup>
 </Project>
