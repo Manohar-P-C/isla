@@ -54,15 +54,15 @@ app.
 
 ## Milestone 2 --- Island window and native desktop behavior
 
--   [ ] Create transparent floating island window.
--   [ ] Implement window styles, Z-order, activation, and taskbar
+-   [x] Create transparent floating island window.
+-   [x] Implement window styles, Z-order, activation, and taskbar
     behavior.
--   [ ] Implement top-edge positioning and configurable offsets.
--   [ ] Implement display enumeration and display selection.
--   [ ] Handle monitor changes and mixed DPI scaling.
--   [ ] Implement collapsed, compact, and expanded layout states.
--   [ ] Implement hover and click interactions.
--   [ ] Implement keyboard focus and escape/dismiss behavior.
+-   [x] Implement top-edge positioning and configurable offsets.
+-   [x] Implement display enumeration and display selection.
+-   [x] Handle monitor changes and mixed DPI scaling.
+-   [x] Implement collapsed, compact, and expanded layout states.
+-   [x] Implement hover and click interactions.
+-   [x] Implement keyboard focus and escape/dismiss behavior.
 -   [ ] Test fullscreen and maximized applications.
 -   [ ] Test sleep, resume, resolution changes, and app restart.
 
