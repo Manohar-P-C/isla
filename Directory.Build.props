@@ -1,18 +1,16 @@
-<Project>
+﻿<Project>
   <PropertyGroup>
-    <IslaVersion>0.1.0</IslaVersion>
+    <IslaVersion>0.2.0</IslaVersion>
     <Version>$(IslaVersion)</Version>
     <AssemblyVersion>$(IslaVersion).0</AssemblyVersion>
     <FileVersion>$(IslaVersion).0</FileVersion>
     <InformationalVersion>$(IslaVersion)</InformationalVersion>
-
     <Authors>ISLA Contributors</Authors>
     <Product>ISLA</Product>
     <Company>ISLA</Company>
     <Copyright>Copyright (c) 2026 ISLA Contributors</Copyright>
     <Deterministic>true</Deterministic>
   </PropertyGroup>
-
   <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
