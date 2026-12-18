@@ -114,7 +114,7 @@ public sealed record IslandThemePalette(
 /// </summary>
 public static class IslandDesignTokens
 {
-    public const double MinSurfaceOpacity = 0.72;
+    public const double MinSurfaceOpacity = 0.80;
     public const double DefaultSurfaceOpacity = 0.95;
     public const double MaxSurfaceOpacity = 1.00;
 

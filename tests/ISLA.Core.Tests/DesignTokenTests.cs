@@ -14,7 +14,7 @@ public sealed class DesignTokenTests
         Assert.Equal((byte)Math.Round(255 * IslandDesignTokens.MinSurfaceOpacity), dimmed.SurfaceBackground.A);
         Assert.Equal(1.0, dimmed.StrokeThicknessDip);
 
-        IslandThemePalette highContrast = IslandDesignTokens.ResolvePalette(IslandThemePreset.HighContrast, 0.72);
+        IslandThemePalette highContrast = IslandDesignTokens.ResolvePalette(IslandThemePreset.HighContrast, 0.80);
         Assert.Equal(255, highContrast.SurfaceBackground.A);
         Assert.Equal(1.5, highContrast.StrokeThicknessDip);
     }
