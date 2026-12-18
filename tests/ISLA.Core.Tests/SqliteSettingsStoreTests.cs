@@ -1,3 +1,4 @@
+using ISLA.Core.Design;
 using ISLA.Core.Settings;
 using ISLA.Storage;
 using Microsoft.Data.Sqlite;
@@ -35,6 +36,8 @@ public sealed class SqliteSettingsStoreTests
                 AutoHideWhenIdle = true,
                 FullscreenBehavior = FullscreenBehavior.KeepCompact,
                 ReducedMotion = true,
+                ThemePreset = IslandThemePreset.SlateFrosted,
+                SurfaceOpacity = 0.84,
             };
             await writerStore.SaveShellSettingsAsync(updated);
 
