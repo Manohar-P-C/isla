@@ -1,12 +1,14 @@
 using ISLA.Core.Diagnostics;
 using ISLA.Core.Hosting;
+using ISLA.Core.Modules;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 
 namespace ISLA.Core;
 
 /// <summary>
-/// Registers core ISLA metadata, paths, privacy-safe diagnostics, and lifecycle services.
+/// Registers core ISLA metadata, paths, privacy-safe diagnostics, module host, and lifecycle services.
 /// </summary>
 public static class ServiceCollectionExtensions
 {
@@ -30,6 +32,11 @@ public static class ServiceCollectionExtensions
             builder.AddProvider(new JsonLinesFileLoggerProvider(paths));
         });
         services.AddSingleton<IslaLifecycleCoordinator>();
+        services.AddSingleton<IIslaEventBus, InMemoryIslaEventBus>();
+        services.TryAddSingleton<IModuleSettingsStore, InMemoryModuleSettingsStore>();
+        services.AddSingleton<ModuleHostCoordinator>();
+        services.AddSingleton<IModuleHost>(sp => sp.GetRequiredService<ModuleHostCoordinator>());
+        services.AddSingleton<IIslaLifecycleParticipant>(sp => sp.GetRequiredService<ModuleHostCoordinator>());
 
         return services;
     }
