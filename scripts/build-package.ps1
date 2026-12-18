@@ -14,16 +14,20 @@ $ErrorActionPreference = "Stop"
 $RootDir = Split-Path -Parent $PSScriptRoot
 $VersionJsonPath = Join-Path $RootDir "version.json"
 
+$userSdkDotnet = Join-Path $env:LOCALAPPDATA "Microsoft\dotnet\dotnet.exe"
+$userSdkDir = Join-Path $env:LOCALAPPDATA "Microsoft\dotnet\sdk"
 $dotnetCmd = Get-Command dotnet -ErrorAction SilentlyContinue
-$DotnetExe = if ($dotnetCmd) {
+$DotnetExe = if ((Test-Path $userSdkDotnet) -and (Test-Path $userSdkDir)) {
+    $userSdkDotnet
+} elseif ($dotnetCmd) {
     $dotnetCmd.Source
-} elseif (Test-Path "$env:LOCALAPPDATA\Microsoft\dotnet\dotnet.exe") {
-    "$env:LOCALAPPDATA\Microsoft\dotnet\dotnet.exe"
 } elseif (Test-Path "C:\Program Files\dotnet\dotnet.exe") {
     "C:\Program Files\dotnet\dotnet.exe"
 } else {
     throw "dotnet CLI not found on PATH or standard install locations."
 }
+$env:DOTNET_ROOT = Split-Path -Parent $DotnetExe
+$env:PATH = "$($env:DOTNET_ROOT);$($env:PATH)"
 
 if (-not $Version) {
     if (-not (Test-Path $VersionJsonPath)) {
