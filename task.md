@@ -71,14 +71,14 @@ interaction.
 
 ## Milestone 3 --- Design system and motion engine
 
--   [ ] Define design tokens from reference measurements.
--   [ ] Implement reusable surfaces, typography, icons, and spacing.
--   [ ] Implement reusable animation and transition primitives.
--   [ ] Match reference expansion/collapse behavior.
--   [ ] Support animation interruption and reversal.
--   [ ] Add reduced-motion support.
--   [ ] Add theme and appearance infrastructure.
--   [ ] Perform screenshot-based visual comparisons.
+-   [x] Define design tokens from reference measurements.
+-   [x] Implement reusable surfaces, typography, icons, and spacing.
+-   [x] Implement reusable animation and transition primitives.
+-   [x] Match reference expansion/collapse behavior.
+-   [x] Support animation interruption and reversal.
+-   [x] Add reduced-motion support.
+-   [x] Add theme and appearance infrastructure.
+-   [x] Perform screenshot-based visual comparisons.
 
 **Exit criteria:** Core island visuals and transitions meet the agreed
 reference baseline.
