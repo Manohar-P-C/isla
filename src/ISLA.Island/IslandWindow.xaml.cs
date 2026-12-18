@@ -1,25 +1,34 @@
 using System.Numerics;
 using ISLA.Core;
+using ISLA.Core.Design;
 using ISLA.Core.Island;
+using ISLA.Core.Motion;
 using ISLA.Core.Settings;
+using ISLA.Island.Design;
+using ISLA.Island.Motion;
 using ISLA.Windows;
 using Microsoft.Extensions.Logging;
-using Microsoft.UI;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Windows.UI;
+
 using WinRT.Interop;
 
 namespace ISLA.Island;
 
 /// <summary>
-/// Floating top-edge WinUI 3 island shell window with non-activating Win32 styles, multi-monitor DPI placement, and reduced-motion support.
+/// Floating top-edge WinUI 3 island shell window with design-system tokens, interruptible motion,
+/// non-activating Win32 styles, multi-monitor DPI placement, and reduced-motion compliance.
 /// </summary>
 public sealed partial class IslandWindow : Window, IDisposable
 {
+    private const double ExpandedContentThresholdDip = 310.0;
+
     private readonly AppInfo _appInfo;
     private readonly IDisplayMonitorService _monitorService;
     private readonly IFullscreenDetector _fullscreenDetector;
@@ -27,13 +36,18 @@ public sealed partial class IslandWindow : Window, IDisposable
     private readonly ILogger<IslandWindow> _logger;
 
     private readonly NativeIslandWindowController _nativeController;
+    private readonly IslandMotionDriver _motionDriver = new();
     private readonly DispatcherQueueTimer _hoverOpenTimer;
     private readonly DispatcherQueueTimer _hoverCloseTimer;
     private readonly DispatcherQueueTimer _environmentMonitorTimer;
     private readonly DispatcherQueueTimer _pointerHoverPollTimer;
 
     private IslandShellSettings _settings;
+    private IslandThemePalette _activePalette;
     private PixelRect _lastPlacedBounds;
+    private IslandStateSnapshot _renderedSnapshot;
+    private double _lastMonitorScaleFactor = 1.0;
+    private bool _hasShownOnce;
     private bool _isPointerHoverActive;
     private nint _hwnd;
     private bool _disposed;
@@ -58,9 +72,14 @@ public sealed partial class IslandWindow : Window, IDisposable
         _stateController = stateController;
         _logger = logger;
         _settings = initialSettings ?? new IslandShellSettings();
+        _activePalette = IslandDesignTokens.ResolvePalette(_settings.ThemePreset, _settings.SurfaceOpacity);
+        _renderedSnapshot = _stateController.Current;
 
         InitializeComponent();
         SystemBackdrop = new WinUIEx.TransparentTintBackdrop();
+
+        CompactStatusGlyph.CoreDotDiameter = IslandDesignTokens.StatusDotCompactDip;
+        ExpandedStatusGlyph.CoreDotDiameter = IslandDesignTokens.StatusDotExpandedDip;
 
         _hwnd = WindowNative.GetWindowHandle(this);
         ConfigurePresenter();
@@ -95,7 +114,8 @@ public sealed partial class IslandWindow : Window, IDisposable
         CompactBadgeText.Text = $"v{_appInfo.VersionText}";
         ExpandedVersionText.Text = $"v{_appInfo.VersionText}";
 
-        ApplySnapshot(_stateController.Current);
+        ApplyThemePalette();
+        ApplySnapshot(_stateController.Current, snapImmediately: true);
     }
 
     public event EventHandler? OpenSettingsRequested;
@@ -105,8 +125,10 @@ public sealed partial class IslandWindow : Window, IDisposable
     {
         ArgumentNullException.ThrowIfNull(settings);
         _settings = settings;
+        _activePalette = IslandDesignTokens.ResolvePalette(settings.ThemePreset, settings.SurfaceOpacity);
         _stateController.UpdateSettings(settings);
-        ApplySnapshot(_stateController.Current);
+        ApplyThemePalette();
+        ApplySnapshot(_stateController.Current, snapImmediately: false);
     }
 
     public void SetStatus(IslandStatusKind kind, string compactLabel, string detailSubtitle)
@@ -131,11 +153,15 @@ public sealed partial class IslandWindow : Window, IDisposable
         _hoverCloseTimer.Stop();
         _environmentMonitorTimer.Stop();
         _pointerHoverPollTimer.Stop();
+        _motionDriver.Dispose();
         _stateController.StateChanged -= OnIslandStateChanged;
         _nativeController.EnvironmentChanged -= OnNativeEnvironmentChanged;
         _nativeController.ToggleHotKeyPressed -= OnToggleHotKeyPressed;
         _nativeController.Dispose();
     }
+
+    private bool IsReducedMotionActive =>
+        _settings.ReducedMotion || NativeIslandWindowController.IsSystemReducedMotionEnabled();
 
     private void ConfigurePresenter()
     {
@@ -157,19 +183,23 @@ public sealed partial class IslandWindow : Window, IDisposable
             return;
         }
 
-        DispatcherQueue.TryEnqueue(() => ApplySnapshot(snapshot));
+        DispatcherQueue.TryEnqueue(() => ApplySnapshot(snapshot, snapImmediately: false));
     }
 
-    private void ApplySnapshot(IslandStateSnapshot snapshot)
+    private void ApplySnapshot(IslandStateSnapshot snapshot, bool snapImmediately)
     {
         if (_disposed)
         {
             return;
         }
 
+        IslandStateSnapshot previous = _renderedSnapshot;
+        _renderedSnapshot = snapshot;
+
         if (snapshot.VisualState == IslandVisualState.Hidden)
         {
             _lastPlacedBounds = default;
+            _motionDriver.Cancel();
             HandlePointerExit();
             AppWindow.Hide();
             _nativeController.SetAllowActivation(false);
@@ -182,20 +212,19 @@ public sealed partial class IslandWindow : Window, IDisposable
             return;
         }
 
+        _lastMonitorScaleFactor = targetMonitor.ScaleFactor;
         PixelRect targetBounds = IslandPlacementCalculator.CalculateBounds(
             targetMonitor,
             _settings,
             snapshot.TargetWidthDip,
             snapshot.TargetHeightDip);
-        _lastPlacedBounds = targetBounds;
 
-        UpdateVisualContent(snapshot, targetMonitor);
+        UpdateStaticVisualContent(snapshot, targetMonitor);
 
         if (snapshot.IsKeyboardFocused)
         {
             _nativeController.SetAllowActivation(true);
             AppWindow.Show(activateWindow: true);
-            _nativeController.ApplyPlacement(targetBounds, ensureTopMost: true);
             _nativeController.EnsureTopMost(activate: true);
             OpenSettingsButton.Focus(FocusState.Programmatic);
         }
@@ -203,37 +232,119 @@ public sealed partial class IslandWindow : Window, IDisposable
         {
             _nativeController.SetAllowActivation(false);
             AppWindow.Show(activateWindow: false);
-            _nativeController.ApplyPlacement(targetBounds, ensureTopMost: true);
             _nativeController.EnsureTopMost(activate: false);
         }
 
-        AnimateSurfaceEntrance(snapshot);
+        bool shouldSnap = snapImmediately || !_hasShownOnce || previous.VisualState == IslandVisualState.Hidden;
+        _hasShownOnce = true;
+
+        bool reduceMotion = IsReducedMotionActive;
+        bool isCompactTransition = snapshot.VisualState == IslandVisualState.Compact || previous.VisualState == IslandVisualState.Compact;
+        double fromArea = Math.Max(1.0, previous.TargetWidthDip * previous.TargetHeightDip);
+        double toArea = Math.Max(1.0, snapshot.TargetWidthDip * snapshot.TargetHeightDip);
+
+        MotionTransitionSpec spec = MotionTokens.ResolveTransition(
+            fromArea,
+            toArea,
+            isCompactTransition,
+            reduceMotion);
+
+        _motionDriver.StartTransition(
+            targetBounds,
+            snapshot.CornerRadiusDip,
+            spec,
+            shouldSnap,
+            frame => ApplyAnimatedFrame(frame, snapshot));
+
+        if (reduceMotion && previous.VisualState != snapshot.VisualState)
+        {
+            RunReducedMotionCrossFade();
+        }
     }
 
-    private void UpdateVisualContent(IslandStateSnapshot snapshot, DisplayMonitorInfo targetMonitor)
+    private void ApplyAnimatedFrame(IslandAnimatedFrame frame, IslandStateSnapshot targetSnapshot)
     {
-        bool expanded = snapshot.VisualState == IslandVisualState.Expanded;
-        CompactStrip.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
-        ExpandedCard.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+        if (_disposed)
+        {
+            return;
+        }
 
-        double r = snapshot.CornerRadiusDip;
+        PixelRect currentRect = new(frame.X, frame.Y, frame.Width, frame.Height);
+        _lastPlacedBounds = currentRect;
+        _nativeController.ApplyPlacement(currentRect, ensureTopMost: true);
+
+        double r = frame.CornerRadiusDip;
         IslandSurface.CornerRadius = _settings.PlacementMode == IslandPlacementMode.TopEdgeNotch
             ? new CornerRadius(0, 0, r, r)
             : new CornerRadius(r);
 
-        IslandSurface.BorderThickness = _settings.PlacementMode == IslandPlacementMode.TopEdgeNotch
-            ? new Thickness(1, 0, 1, 1)
-            : new Thickness(1);
+        bool targetExpanded = targetSnapshot.VisualState == IslandVisualState.Expanded;
+        double swapThresholdPx = ExpandedContentThresholdDip * _lastMonitorScaleFactor;
+        bool showExpandedContent = targetExpanded
+            ? (!frame.IsAnimating || frame.Width >= swapThresholdPx)
+            : (frame.IsAnimating && frame.Width >= swapThresholdPx);
 
-        SolidColorBrush dotBrush = new(snapshot.StatusKind switch
+        CompactStrip.Visibility = showExpandedContent ? Visibility.Collapsed : Visibility.Visible;
+        ExpandedCard.Visibility = showExpandedContent ? Visibility.Visible : Visibility.Collapsed;
+
+        Visual activeVisual = ElementCompositionPreview.GetElementVisual(showExpandedContent ? ExpandedCard : CompactStrip);
+        if (frame.IsAnimating)
         {
-            IslandStatusKind.Active => ColorHelper.FromArgb(255, 56, 189, 248),
-            IslandStatusKind.Loading => ColorHelper.FromArgb(255, 245, 158, 11),
-            IslandStatusKind.Error => ColorHelper.FromArgb(255, 239, 68, 68),
-            _ => ColorHelper.FromArgb(255, 56, 189, 248),
-        });
-        StatusDot.Fill = dotBrush;
-        ExpandedStatusDot.Fill = dotBrush;
+            activeVisual.Opacity = showExpandedContent
+                ? (float)Math.Clamp(frame.ContentOpacity, 0.25, 1.0)
+                : (float)Math.Clamp(targetExpanded ? (1.0 - (frame.ContentOpacity * 0.4)) : frame.ContentOpacity, 0.65, 1.0);
+            activeVisual.Offset = new Vector3(0f, (float)frame.ContentOffsetYDip, 0f);
+        }
+        else
+        {
+            activeVisual.Opacity = 1.0f;
+            activeVisual.Offset = Vector3.Zero;
+        }
+    }
+
+    private void ApplyThemePalette()
+    {
+        IslandThemePalette palette = _activePalette;
+
+        IslandSurface.Background = IslandThemeResources.ToBrush(palette.SurfaceBackground);
+        IslandSurface.BorderThickness = _settings.PlacementMode == IslandPlacementMode.TopEdgeNotch
+            ? new Thickness(palette.StrokeThicknessDip, 0, palette.StrokeThicknessDip, palette.StrokeThicknessDip)
+            : new Thickness(palette.StrokeThicknessDip);
+
+        SolidColorBrush primaryText = IslandThemeResources.ToBrush(palette.PrimaryText);
+        SolidColorBrush secondaryText = IslandThemeResources.ToBrush(palette.SecondaryText);
+        SolidColorBrush mutedText = IslandThemeResources.ToBrush(palette.MutedText);
+        SolidColorBrush accentBrush = IslandThemeResources.ToBrush(palette.Accent);
+
+        CompactLabelText.Foreground = primaryText;
+        CompactBadgeText.Foreground = mutedText;
+        CompactLoadingBar.Foreground = accentBrush;
+
+        ExpandedBrandText.Foreground = primaryText;
+        ExpandedVersionText.Foreground = mutedText;
+        ExpandedInnerCard.Background = IslandThemeResources.ToBrush(palette.ElevatedCardBackground);
+        ExpandedHeadlineText.Foreground = primaryText;
+        ExpandedDetailText.Foreground = secondaryText;
+        DisplayMetaText.Foreground = mutedText;
+        ExpandedHintText.Foreground = mutedText;
+        ExpandedLoadingBar.Foreground = accentBrush;
+
+        IslandThemeResources.ApplyControlButtonTheme(PinButton, palette, isPrimary: false);
+        IslandThemeResources.ApplyControlButtonTheme(DismissButton, palette, isPrimary: false);
+        IslandThemeResources.ApplyControlButtonTheme(SwitchModeButton, palette, isPrimary: false);
+        IslandThemeResources.ApplyControlButtonTheme(OpenSettingsButton, palette, isPrimary: true);
+
+        UpdateStatusDecorations(_renderedSnapshot);
+    }
+
+    private void UpdateStaticVisualContent(IslandStateSnapshot snapshot, DisplayMonitorInfo targetMonitor)
+    {
+        IslandThemePalette palette = _activePalette;
+        IslandSurface.BorderThickness = _settings.PlacementMode == IslandPlacementMode.TopEdgeNotch
+            ? new Thickness(palette.StrokeThicknessDip, 0, palette.StrokeThicknessDip, palette.StrokeThicknessDip)
+            : new Thickness(palette.StrokeThicknessDip);
+
+        UpdateStatusDecorations(snapshot);
 
         CompactLabelText.Text = snapshot.CompactLabel;
         ExpandedHeadlineText.Text = snapshot.CompactLabel;
@@ -246,28 +357,38 @@ public sealed partial class IslandWindow : Window, IDisposable
             : "Notch Mode";
     }
 
-    private void AnimateSurfaceEntrance(IslandStateSnapshot snapshot)
+    private void UpdateStatusDecorations(IslandStateSnapshot snapshot)
     {
-        bool reduceMotion = _settings.ReducedMotion || NativeIslandWindowController.IsSystemReducedMotionEnabled();
-        if (reduceMotion)
-        {
-            return;
-        }
+        IslandThemePalette palette = _activePalette;
+        bool reduceMotion = IsReducedMotionActive;
 
-        Microsoft.UI.Composition.Visual visual = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(IslandSurface);
+        CompactStatusGlyph.ApplyState(snapshot.StatusKind, palette, reduceMotion);
+        ExpandedStatusGlyph.ApplyState(snapshot.StatusKind, palette, reduceMotion);
+
+        bool isLoading = snapshot.StatusKind == IslandStatusKind.Loading;
+        CompactLoadingBar.Visibility = isLoading ? Visibility.Visible : Visibility.Collapsed;
+        ExpandedLoadingBar.Visibility = isLoading ? Visibility.Visible : Visibility.Collapsed;
+
+        Color statusBorderColor = IslandThemeResources.ResolveStatusColor(palette, snapshot.StatusKind);
+        IslandSurface.BorderBrush = snapshot.StatusKind == IslandStatusKind.Error
+            ? new SolidColorBrush(statusBorderColor)
+            : IslandThemeResources.ToBrush(palette.SurfaceBorder);
+
+        ExpandedInnerCard.BorderBrush = snapshot.StatusKind == IslandStatusKind.Error
+            ? new SolidColorBrush(statusBorderColor)
+            : IslandThemeResources.ToBrush(palette.ElevatedCardBorder);
+    }
+
+    private void RunReducedMotionCrossFade()
+    {
+        Visual visual = ElementCompositionPreview.GetElementVisual(IslandSurface);
         Compositor compositor = visual.Compositor;
 
         ScalarKeyFrameAnimation fadeAnim = compositor.CreateScalarKeyFrameAnimation();
-        fadeAnim.InsertKeyFrame(0f, 0.85f);
+        fadeAnim.InsertKeyFrame(0f, 0.72f);
         fadeAnim.InsertKeyFrame(1f, 1.0f);
-        fadeAnim.Duration = TimeSpan.FromMilliseconds(140);
+        fadeAnim.Duration = MotionTokens.ReducedMotionSpec.ContentFadeDuration;
         visual.StartAnimation(nameof(visual.Opacity), fadeAnim);
-
-        Vector3KeyFrameAnimation offsetAnim = compositor.CreateVector3KeyFrameAnimation();
-        offsetAnim.InsertKeyFrame(0f, new Vector3(0f, snapshot.VisualState == IslandVisualState.Expanded ? -6f : 0f, 0f));
-        offsetAnim.InsertKeyFrame(1f, Vector3.Zero);
-        offsetAnim.Duration = TimeSpan.FromMilliseconds(160);
-        visual.StartAnimation(nameof(visual.Offset), offsetAnim);
     }
 
     private void OnRootPointerEntered(object sender, PointerRoutedEventArgs e)
@@ -309,6 +430,14 @@ public sealed partial class IslandWindow : Window, IDisposable
         _hoverCloseTimer.Stop();
         _stateController.OnPointerEntered();
 
+        if (_stateController.Current.VisualState != IslandVisualState.Expanded)
+        {
+            IslandThemeResources.AnimateScaleFeedback(
+                CompactStrip,
+                (float)MotionTokens.ExpandSpec.HoverScaleFactor,
+                IsReducedMotionActive);
+        }
+
         if (_settings.HoverToExpand && _stateController.Current.VisualState != IslandVisualState.Expanded)
         {
             _hoverOpenTimer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(_settings.HoverOpenDelayMs, 0, 2000));
@@ -327,6 +456,9 @@ public sealed partial class IslandWindow : Window, IDisposable
         _hoverOpenTimer.Stop();
         _stateController.OnPointerExited();
 
+        IslandThemeResources.AnimateScaleFeedback(CompactStrip, 1.0f, IsReducedMotionActive);
+        IslandThemeResources.AnimateScaleFeedback(IslandSurface, 1.0f, IsReducedMotionActive);
+
         if (_stateController.Current.VisualState == IslandVisualState.Expanded && !_stateController.Current.IsPinnedExpanded)
         {
             _hoverCloseTimer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(_settings.HoverCloseDelayMs, 50, 3000));
@@ -336,10 +468,36 @@ public sealed partial class IslandWindow : Window, IDisposable
 
     private void OnRootPointerPressed(object sender, PointerRoutedEventArgs e)
     {
+        IslandThemeResources.AnimateScaleFeedback(
+            IslandSurface,
+            (float)MotionTokens.ExpandSpec.PressedScaleFactor,
+            IsReducedMotionActive);
+
         if (_stateController.Current.VisualState != IslandVisualState.Expanded)
         {
             _hoverOpenTimer.Stop();
             _stateController.ToggleExpanded(fromKeyboard: false);
+        }
+    }
+
+    private void OnRootPointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        IslandThemeResources.AnimateScaleFeedback(IslandSurface, 1.0f, IsReducedMotionActive);
+    }
+
+    private void OnControlButtonPointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        if (sender is UIElement element)
+        {
+            IslandThemeResources.AnimateScaleFeedback(element, 1.04f, IsReducedMotionActive);
+        }
+    }
+
+    private void OnControlButtonPointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        if (sender is UIElement element)
+        {
+            IslandThemeResources.AnimateScaleFeedback(element, 1.0f, IsReducedMotionActive);
         }
     }
 
@@ -383,7 +541,7 @@ public sealed partial class IslandWindow : Window, IDisposable
     private void OnNativeEnvironmentChanged(object? sender, EventArgs e)
     {
         LogEnvironmentChange(_logger);
-        DispatcherQueue.TryEnqueue(() => ApplySnapshot(_stateController.Current));
+        DispatcherQueue.TryEnqueue(() => ApplySnapshot(_stateController.Current, snapImmediately: true));
     }
 
     private void OnToggleHotKeyPressed(object? sender, EventArgs e)
