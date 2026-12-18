@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using ISLA.Core;
 using ISLA.Core.Hosting;
+using ISLA.Core.Modules;
 using ISLA.Core.Settings;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +15,7 @@ namespace ISLA.Storage;
 public sealed class SqliteStorageInitializer(StorageOptions options) : IIslaLifecycleParticipant
 {
     private const int InitialSchemaVersion = 1;
+    private const int ModuleSettingsSchemaVersion = 2;
 
     public string Name => "Storage";
 
@@ -41,19 +43,28 @@ public sealed class SqliteStorageInitializer(StorageOptions options) : IIslaLife
         await setupCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
 
         await ApplyMigrationV1Async(connection, cancellationToken).ConfigureAwait(false);
+        await ApplyMigrationV2Async(connection, cancellationToken).ConfigureAwait(false);
     }
 
     public Task ShutdownAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    private static async Task<bool> IsMigrationAppliedAsync(
+        SqliteConnection connection,
+        int version,
+        CancellationToken cancellationToken)
+    {
+        await using SqliteCommand checkCommand = connection.CreateCommand();
+        checkCommand.CommandText = "SELECT COUNT(1) FROM schema_migrations WHERE version = $version;";
+        checkCommand.Parameters.AddWithValue("$version", version);
+        long count = (long)(await checkCommand.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? 0L);
+        return count > 0;
+    }
 
     private static async Task ApplyMigrationV1Async(
         SqliteConnection connection,
         CancellationToken cancellationToken)
     {
-        await using SqliteCommand checkCommand = connection.CreateCommand();
-        checkCommand.CommandText = "SELECT COUNT(1) FROM schema_migrations WHERE version = $version;";
-        checkCommand.Parameters.AddWithValue("$version", InitialSchemaVersion);
-        long count = (long)(await checkCommand.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? 0L);
-        if (count > 0)
+        if (await IsMigrationAppliedAsync(connection, InitialSchemaVersion, cancellationToken).ConfigureAwait(false))
         {
             return;
         }
@@ -72,6 +83,37 @@ public sealed class SqliteStorageInitializer(StorageOptions options) : IIslaLife
             """;
         migrateCommand.Parameters.AddWithValue("$version", InitialSchemaVersion);
         migrateCommand.Parameters.AddWithValue("$name", "001_create_app_settings");
+        migrateCommand.Parameters.AddWithValue("$appliedUtc", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        await migrateCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task ApplyMigrationV2Async(
+        SqliteConnection connection,
+        CancellationToken cancellationToken)
+    {
+        if (await IsMigrationAppliedAsync(connection, ModuleSettingsSchemaVersion, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        await using SqliteTransaction transaction = connection.BeginTransaction();
+        await using SqliteCommand migrateCommand = connection.CreateCommand();
+        migrateCommand.Transaction = transaction;
+        migrateCommand.CommandText = """
+            CREATE TABLE IF NOT EXISTS module_settings (
+                module_id TEXT PRIMARY KEY,
+                is_enabled INTEGER NOT NULL,
+                display_order INTEGER NOT NULL,
+                settings_json TEXT NOT NULL,
+                updated_utc TEXT NOT NULL
+            );
+            INSERT INTO schema_migrations (version, name, applied_utc)
+            VALUES ($version, $name, $appliedUtc);
+            """;
+        migrateCommand.Parameters.AddWithValue("$version", ModuleSettingsSchemaVersion);
+        migrateCommand.Parameters.AddWithValue("$name", "002_create_module_settings");
         migrateCommand.Parameters.AddWithValue("$appliedUtc", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
         await migrateCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
 
@@ -201,6 +243,7 @@ public static class StorageServiceCollectionExtensions
         services.AddSingleton<SqliteStorageInitializer>();
         services.AddSingleton<IIslaLifecycleParticipant>(sp => sp.GetRequiredService<SqliteStorageInitializer>());
         services.AddSingleton<ISettingsStore, SqliteSettingsStore>();
+        services.AddSingleton<IModuleSettingsStore, SqliteModuleSettingsStore>();
 
         return services;
     }
