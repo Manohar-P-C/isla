@@ -10,6 +10,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <StackPanel Grid.Row="0" Spacing="4">
@@ -138,6 +139,48 @@
                 BorderThickness="1"
                 CornerRadius="8">
                 <StackPanel Spacing="12">
+                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Theme &amp; Appearance" />
+
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <ComboBox
+                            x:Name="ThemePresetCombo"
+                            Grid.Column="0"
+                            HorizontalAlignment="Stretch"
+                            Header="Theme Preset"
+                            SelectionChanged="OnThemePresetChanged">
+                            <ComboBoxItem Content="Obsidian Dark" Tag="ObsidianDark" />
+                            <ComboBoxItem Content="Midnight Glass" Tag="MidnightGlass" />
+                            <ComboBoxItem Content="Slate Frosted" Tag="SlateFrosted" />
+                            <ComboBoxItem Content="High Contrast" Tag="HighContrast" />
+                        </ComboBox>
+
+                        <StackPanel Grid.Column="1" Spacing="2">
+                            <TextBlock x:Name="SurfaceOpacityLabel" Style="{StaticResource BodyTextBlockStyle}" />
+                            <Slider
+                                x:Name="SurfaceOpacitySlider"
+                                Maximum="100"
+                                Minimum="80"
+                                StepFrequency="1"
+                                Value="95"
+                                ValueChanged="OnSurfaceOpacityChanged" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border
+                Grid.Row="3"
+                Padding="18"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <StackPanel Spacing="12">
                     <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="In-App Updates" />
                     <TextBlock
                         x:Name="UpdateStatusText"
@@ -170,7 +213,7 @@
             </Border>
 
             <Border
-                Grid.Row="3"
+                Grid.Row="4"
                 Padding="18"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"

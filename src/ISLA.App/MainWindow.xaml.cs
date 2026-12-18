@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using ISLA.Core;
+using ISLA.Core.Design;
 using ISLA.Core.Settings;
 using ISLA.Island;
 using ISLA.Updates;
@@ -59,6 +60,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _settingsCoordinator = settingsCoordinator;
         _logger = logger;
 
+        _suppressEvents = true;
         InitializeComponent();
         ConfigureWindowChrome();
         PopulateInitialState();
@@ -208,6 +210,21 @@ public sealed partial class MainWindow : Window, IDisposable
             TopOffsetLabel.Text = settings.PlacementMode == IslandPlacementMode.TopEdgeNotch
                 ? "Top Margin: 0 DIPs (Notch mode)"
                 : $"Top Margin: {settings.TopOffsetDip:0} DIPs";
+
+            ThemePresetCombo.SelectedIndex = settings.ThemePreset switch
+            {
+                IslandThemePreset.MidnightGlass => 1,
+                IslandThemePreset.SlateFrosted => 2,
+                IslandThemePreset.HighContrast => 3,
+                _ => 0,
+            };
+
+            double opacityPct = Math.Round(IslandDesignTokens.ClampSurfaceOpacity(settings.SurfaceOpacity) * 100.0);
+            SurfaceOpacitySlider.Value = opacityPct;
+            SurfaceOpacitySlider.IsEnabled = settings.ThemePreset != IslandThemePreset.HighContrast;
+            SurfaceOpacityLabel.Text = settings.ThemePreset == IslandThemePreset.HighContrast
+                ? "Surface Opacity: 100% (High Contrast)"
+                : $"Surface Opacity: {opacityPct:0}%";
         }
         finally
         {
@@ -303,6 +320,43 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             HorizontalOffsetDip = HorizontalOffsetSlider.Value,
             TopOffsetDip = TopOffsetSlider.Value,
+        });
+    }
+
+    private void OnThemePresetChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressEvents || ThemePresetCombo.SelectedItem is not ComboBoxItem item)
+        {
+            return;
+        }
+
+        IslandThemePreset preset = (item.Tag as string) switch
+        {
+            "MidnightGlass" => IslandThemePreset.MidnightGlass,
+            "SlateFrosted" => IslandThemePreset.SlateFrosted,
+            "HighContrast" => IslandThemePreset.HighContrast,
+            _ => IslandThemePreset.ObsidianDark,
+        };
+
+        ApplyAndPersistSettings(_settingsCoordinator.CurrentSettings with
+        {
+            ThemePreset = preset,
+        });
+    }
+
+    private void OnSurfaceOpacityChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (_suppressEvents)
+        {
+            return;
+        }
+
+        double pct = Math.Clamp(SurfaceOpacitySlider.Value, 80.0, 100.0);
+        SurfaceOpacityLabel.Text = $"Surface Opacity: {pct:0}%";
+
+        ApplyAndPersistSettings(_settingsCoordinator.CurrentSettings with
+        {
+            SurfaceOpacity = pct / 100.0,
         });
     }
 
