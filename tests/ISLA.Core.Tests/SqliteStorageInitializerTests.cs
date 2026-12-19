@@ -21,9 +21,17 @@ public sealed class SqliteStorageInitializerTests
             await using SqliteConnection connection = new($"Data Source={paths.DatabasePath}");
             await connection.OpenAsync();
             await using SqliteCommand cmd = connection.CreateCommand();
-            cmd.CommandText = "SELECT name FROM sqlite_master WHERE type='table' AND name='schema_migrations';";
-            object? tableName = await cmd.ExecuteScalarAsync();
-            Assert.Equal("schema_migrations", tableName);
+            cmd.CommandText = "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('schema_migrations', 'app_settings', 'module_settings') ORDER BY name;";
+            List<string> tables = [];
+            await using (SqliteDataReader reader = await cmd.ExecuteReaderAsync())
+            {
+                while (await reader.ReadAsync())
+                {
+                    tables.Add(reader.GetString(0));
+                }
+            }
+
+            Assert.Equal(["app_settings", "module_settings", "schema_migrations"], tables);
         }
         finally
         {
