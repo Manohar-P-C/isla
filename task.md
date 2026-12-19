@@ -100,29 +100,29 @@ deactivated, and tested without modifying the island shell.
 
 ### Media
 
--   [ ] Detect Windows media sessions.
--   [ ] Display metadata and artwork when available.
--   [ ] Implement playback controls.
--   [ ] Implement progress and seek where supported.
+-   [x] Detect Windows media sessions.
+-   [x] Display metadata and artwork when available.
+-   [x] Implement playback controls.
+-   [x] Implement progress and seek where supported.
 -   [ ] Add lyrics provider integration only after provider/licensing
     review.
--   [ ] Test unsupported and unavailable media sessions.
+-   [x] Test unsupported and unavailable media sessions.
 
 ### Clipboard
 
--   [ ] Implement clipboard monitoring with user consent.
--   [ ] Support text, image, and link previews.
--   [ ] Add history, search, pin, delete, and clear-all.
--   [ ] Add retention settings and sensitive-app exclusions.
--   [ ] Test large content and clipboard permission failures.
+-   [x] Implement clipboard monitoring with user consent.
+-   [x] Support text, image, and link previews.
+-   [x] Add history, search, pin, delete, and clear-all.
+-   [x] Add retention settings and sensitive-app exclusions.
+-   [x] Test large content and clipboard permission failures.
 
 ### File shelf
 
--   [ ] Implement drag-and-drop.
--   [ ] Implement recent and pinned files.
--   [ ] Add open and reveal-in-Explorer actions.
--   [ ] Add safe copy/transfer progress and error states.
--   [ ] Test file names, large files, and interrupted operations.
+-   [x] Implement drag-and-drop.
+-   [x] Implement recent and pinned files.
+-   [x] Add open and reveal-in-Explorer actions.
+-   [x] Add safe copy/transfer progress and error states.
+-   [x] Test file names, large files, and interrupted operations.
 
 **Exit criteria:** Each module works end-to-end and passes its
 acceptance checklist.
