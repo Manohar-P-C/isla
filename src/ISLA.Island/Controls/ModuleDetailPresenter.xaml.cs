@@ -1,0 +1,62 @@
+using ISLA.Core.Design;
+using ISLA.Core.Modules;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+namespace ISLA.Island.Controls;
+
+/// <summary>
+/// Routes typed <see cref="ModulePresentationSnapshot.DetailModel"/> payloads from <see cref="ISLA.Core.Modules"/>
+/// into rich WinUI module panels without coupling the island shell directly to <c>ISLA.Modules</c>.
+/// </summary>
+public sealed partial class ModuleDetailPresenter : UserControl
+{
+    public ModuleDetailPresenter()
+    {
+        InitializeComponent();
+    }
+
+    public event EventHandler<string>? ActionInvoked;
+
+    public event EventHandler? TextInputInteractionStarted;
+
+    public event EventHandler? PickFilesRequested;
+
+    public bool RenderSnapshot(ModulePresentationSnapshot? snapshot, IslandThemePalette palette)
+    {
+        ArgumentNullException.ThrowIfNull(palette);
+
+        MediaView.Visibility = Visibility.Collapsed;
+        ClipboardView.Visibility = Visibility.Collapsed;
+        FileShelfView.Visibility = Visibility.Collapsed;
+
+        switch (snapshot?.DetailModel)
+        {
+            case MediaViewPayload mediaPayload:
+                MediaView.Visibility = Visibility.Visible;
+                MediaView.Render(mediaPayload, palette);
+                return true;
+
+            case ClipboardViewPayload clipboardPayload:
+                ClipboardView.Visibility = Visibility.Visible;
+                ClipboardView.Render(clipboardPayload, palette);
+                return true;
+
+            case FileShelfViewPayload shelfPayload:
+                FileShelfView.Visibility = Visibility.Visible;
+                FileShelfView.Render(shelfPayload, palette);
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    private void OnChildActionInvoked(object? sender, string actionId) => ActionInvoked?.Invoke(this, actionId);
+
+    private void OnChildTextInputInteractionStarted(object? sender, EventArgs e) =>
+        TextInputInteractionStarted?.Invoke(this, EventArgs.Empty);
+
+    private void OnChildPickFilesRequested(object? sender, EventArgs e) =>
+        PickFilesRequested?.Invoke(this, EventArgs.Empty);
+}

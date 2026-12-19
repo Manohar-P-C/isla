@@ -11,12 +11,14 @@ namespace ISLA.Modules;
 /// </summary>
 public static class ModulesServiceCollectionExtensions
 {
-    public static IServiceCollection AddIslaModules(this IServiceCollection services)
+    public static IServiceCollection AddIslaModules(
+        this IServiceCollection services,
+        SynchronizationContext? uiSynchronizationContext = null)
     {
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddSingleton<IWindowsMediaBackend, WindowsMediaBackend>();
-        services.AddSingleton<IClipboardBackend, WindowsClipboardBackend>();
+        services.AddSingleton<IClipboardBackend>(_ => new WindowsClipboardBackend(uiSynchronizationContext));
         services.AddSingleton<IFileTransferService, FileTransferService>();
         services.AddSingleton<IFileShellLauncher, WindowsFileShellLauncher>();
 

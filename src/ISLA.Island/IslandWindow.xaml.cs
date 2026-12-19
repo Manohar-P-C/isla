@@ -35,6 +35,7 @@ public sealed partial class IslandWindow : Window, IDisposable
     private readonly IFullscreenDetector _fullscreenDetector;
     private readonly IslandStateController _stateController;
     private readonly IModuleHost? _moduleHost;
+    private readonly Win32ClipboardBridge? _clipboardBridge;
     private readonly ILogger<IslandWindow> _logger;
 
     private readonly NativeIslandWindowController _nativeController;
@@ -63,7 +64,8 @@ public sealed partial class IslandWindow : Window, IDisposable
         IslandStateController stateController,
         ILogger<IslandWindow> logger,
         IModuleHost? moduleHost = null,
-        IslandShellSettings? initialSettings = null)
+        IslandShellSettings? initialSettings = null,
+        Win32ClipboardBridge? clipboardBridge = null)
     {
         ArgumentNullException.ThrowIfNull(appInfo);
         ArgumentNullException.ThrowIfNull(monitorService);
@@ -76,6 +78,7 @@ public sealed partial class IslandWindow : Window, IDisposable
         _fullscreenDetector = fullscreenDetector;
         _stateController = stateController;
         _moduleHost = moduleHost;
+        _clipboardBridge = clipboardBridge;
         _logger = logger;
         _settings = initialSettings ?? new IslandShellSettings();
         _activePalette = IslandDesignTokens.ResolvePalette(_settings.ThemePreset, _settings.SurfaceOpacity);
@@ -95,6 +98,7 @@ public sealed partial class IslandWindow : Window, IDisposable
         _nativeController.TryRegisterToggleHotKey();
         _nativeController.EnvironmentChanged += OnNativeEnvironmentChanged;
         _nativeController.ToggleHotKeyPressed += OnToggleHotKeyPressed;
+        _clipboardBridge?.AttachController(_nativeController);
 
         _hoverOpenTimer = DispatcherQueue.CreateTimer();
         _hoverOpenTimer.IsRepeating = false;
@@ -186,6 +190,7 @@ public sealed partial class IslandWindow : Window, IDisposable
 
         _nativeController.EnvironmentChanged -= OnNativeEnvironmentChanged;
         _nativeController.ToggleHotKeyPressed -= OnToggleHotKeyPressed;
+        _clipboardBridge?.DetachController(_nativeController);
         _nativeController.Dispose();
     }
 
@@ -451,7 +456,10 @@ public sealed partial class IslandWindow : Window, IDisposable
         if (_hasHostStatusOverride || mod is null)
         {
             ExpandedHeadlineText.Text = _renderedSnapshot.CompactLabel;
+            ExpandedHeadlineText.Visibility = Visibility.Visible;
+            ExpandedDetailText.Visibility = Visibility.Visible;
             ExpandedDetailText.Text = _renderedSnapshot.DetailSubtitle;
+            RichModulePresenter.Visibility = Visibility.Collapsed;
             ModuleStateBadgeBorder.Visibility = Visibility.Collapsed;
             RemediationHintText.Visibility = Visibility.Collapsed;
             ModuleActionsPanel.Visibility = Visibility.Collapsed;
@@ -460,6 +468,10 @@ public sealed partial class IslandWindow : Window, IDisposable
             return;
         }
 
+        bool hasRichView = RichModulePresenter.RenderSnapshot(mod, _activePalette);
+        RichModulePresenter.Visibility = hasRichView ? Visibility.Visible : Visibility.Collapsed;
+        ExpandedHeadlineText.Visibility = hasRichView ? Visibility.Collapsed : Visibility.Visible;
+        ExpandedDetailText.Visibility = hasRichView ? Visibility.Collapsed : Visibility.Visible;
         ExpandedHeadlineText.Text = mod.Headline;
         ExpandedDetailText.Text = mod.DetailText;
 
@@ -529,7 +541,7 @@ public sealed partial class IslandWindow : Window, IDisposable
             ModuleSecondaryActionButton.Visibility = Visibility.Collapsed;
         }
 
-        ModuleActionsPanel.Visibility = (hasPrimary || hasSecondary) ? Visibility.Visible : Visibility.Collapsed;
+        ModuleActionsPanel.Visibility = (!hasRichView && (hasPrimary || hasSecondary)) ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void RefreshModuleSwitcher()
@@ -820,6 +832,97 @@ public sealed partial class IslandWindow : Window, IDisposable
         else
         {
             _stateController.SetTopEdgeTrigger(false);
+        }
+    }
+
+    private async void OnRichModuleActionInvoked(object? sender, string actionId)
+    {
+        if (_disposed || _moduleHost is null || _activeModuleSnapshot is null || string.IsNullOrWhiteSpace(actionId))
+        {
+            return;
+        }
+
+        await _moduleHost.InvokeModuleActionAsync(_activeModuleSnapshot.ModuleId, actionId);
+    }
+
+    private void OnRichModuleTextInputStarted(object? sender, EventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _nativeController.SetAllowActivation(true);
+        _stateController.FocusExpanded();
+    }
+
+    private async void OnPickFilesRequested(object? sender, EventArgs e)
+    {
+        if (_disposed || _moduleHost is null)
+        {
+            return;
+        }
+
+        _hoverCloseTimer.Stop();
+        _nativeController.SetAllowActivation(true);
+        _stateController.FocusExpanded();
+
+        global::Windows.Storage.Pickers.FileOpenPicker picker = new();
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, _hwnd);
+        picker.FileTypeFilter.Add("*");
+
+        IReadOnlyList<global::Windows.Storage.StorageFile> files = await picker.PickMultipleFilesAsync();
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        List<string> paths = [];
+        foreach (global::Windows.Storage.StorageFile file in files)
+        {
+            if (!string.IsNullOrWhiteSpace(file.Path))
+            {
+                paths.Add(file.Path);
+            }
+        }
+
+        if (paths.Count > 0)
+        {
+            await _moduleHost.TryDropFilesAsync(paths);
+        }
+    }
+
+    private void OnIslandDragOver(object sender, DragEventArgs e)
+    {
+        if (_moduleHost is not null && e.DataView.Contains(global::Windows.ApplicationModel.DataTransfer.StandardDataFormats.StorageItems))
+        {
+            e.AcceptedOperation = global::Windows.ApplicationModel.DataTransfer.DataPackageOperation.Copy;
+            _hoverCloseTimer.Stop();
+            _stateController.FocusExpanded();
+        }
+    }
+
+    private async void OnIslandDrop(object sender, DragEventArgs e)
+    {
+        if (_disposed || _moduleHost is null || !e.DataView.Contains(global::Windows.ApplicationModel.DataTransfer.StandardDataFormats.StorageItems))
+        {
+            return;
+        }
+
+        IReadOnlyList<global::Windows.Storage.IStorageItem> items = await e.DataView.GetStorageItemsAsync();
+        List<string> paths = [];
+        foreach (global::Windows.Storage.IStorageItem item in items)
+        {
+            if (!string.IsNullOrWhiteSpace(item.Path))
+            {
+                paths.Add(item.Path);
+            }
+        }
+
+        if (paths.Count > 0 && await _moduleHost.TryDropFilesAsync(paths))
+        {
+            await _moduleHost.SelectModuleAsync("isla.fileshelf");
+            _stateController.FocusExpanded();
         }
     }
 

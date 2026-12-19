@@ -1,0 +1,55 @@
+<UserControl
+    x:Class="ISLA.Island.Controls.FileShelfModuleView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid RowSpacing="6">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" ColumnSpacing="6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Border
+                x:Name="DropBannerBorder"
+                Grid.Column="0"
+                Padding="8,4"
+                CornerRadius="8"
+                BorderThickness="1">
+                <TextBlock
+                    x:Name="DropBannerText"
+                    VerticalAlignment="Center"
+                    MaxLines="1"
+                    Style="{StaticResource IslaCaptionTextStyle}"
+                    Text="Drag &amp; drop files here (originals untouched)"
+                    TextTrimming="CharacterEllipsis" />
+            </Border>
+
+            <Button
+                x:Name="PickFilesButton"
+                Grid.Column="1"
+                Click="OnPickFilesClick"
+                Content="Add File"
+                Style="{StaticResource IslaActionChipButtonStyle}" />
+
+            <Button
+                x:Name="ClearOrCancelButton"
+                Grid.Column="2"
+                Click="OnClearOrCancelClick"
+                Content="Clear"
+                Style="{StaticResource IslaActionChipButtonStyle}" />
+        </Grid>
+
+        <ScrollViewer
+            Grid.Row="1"
+            HorizontalScrollBarVisibility="Disabled"
+            VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="ShelfStack" Spacing="5" />
+        </ScrollViewer>
+    </Grid>
+</UserControl>

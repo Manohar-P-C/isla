@@ -39,8 +39,8 @@ public sealed class IslandStateController
     public const double CollapsedHeightDip = 32.0;
     public const double CompactWidthDip = 264.0;
     public const double CompactHeightDip = 36.0;
-    public const double ExpandedWidthDip = 420.0;
-    public const double ExpandedHeightDip = 272.0;
+    public const double ExpandedWidthDip = 448.0;
+    public const double ExpandedHeightDip = 356.0;
 
     private IslandShellSettings _settings;
     private IslandStatusKind _statusKind = IslandStatusKind.Idle;
