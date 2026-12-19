@@ -85,13 +85,13 @@ reference baseline.
 
 ## Milestone 4 --- Module framework
 
--   [ ] Define module contracts and lifecycle.
--   [ ] Define event bus and state model.
--   [ ] Define module registration and activation.
--   [ ] Define shared loading, empty, error, and permission states.
--   [ ] Define module settings and persistence interfaces.
--   [ ] Add module isolation and error recovery.
--   [ ] Add module framework tests.
+-   [x] Define module contracts and lifecycle.
+-   [x] Define event bus and state model.
+-   [x] Define module registration and activation.
+-   [x] Define shared loading, empty, error, and permission states.
+-   [x] Define module settings and persistence interfaces.
+-   [x] Add module isolation and error recovery.
+-   [x] Add module framework tests.
 
 **Exit criteria:** A sample module can be registered, activated,
 deactivated, and tested without modifying the island shell.
