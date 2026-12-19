@@ -11,6 +11,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <StackPanel Grid.Row="0" Spacing="4">
@@ -181,6 +182,24 @@
                 BorderThickness="1"
                 CornerRadius="8">
                 <StackPanel Spacing="12">
+                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Modules" />
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="Registered modules are isolated and persisted across restarts."
+                        TextWrapping="Wrap" />
+                    <StackPanel x:Name="ModulesListPanel" Spacing="10" />
+                </StackPanel>
+            </Border>
+
+            <Border
+                Grid.Row="4"
+                Padding="18"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <StackPanel Spacing="12">
                     <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="In-App Updates" />
                     <TextBlock
                         x:Name="UpdateStatusText"
@@ -213,7 +232,7 @@
             </Border>
 
             <Border
-                Grid.Row="4"
+                Grid.Row="5"
                 Padding="18"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"

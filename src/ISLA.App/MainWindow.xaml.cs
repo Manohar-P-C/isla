@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using ISLA.Core;
 using ISLA.Core.Design;
+using ISLA.Core.Modules;
 using ISLA.Core.Settings;
 using ISLA.Island;
 using ISLA.Updates;
@@ -27,6 +28,7 @@ public sealed partial class MainWindow : Window, IDisposable
     private readonly IDisplayMonitorService _monitorService;
     private readonly IslandWindow _islandWindow;
     private readonly IslandSettingsCoordinator _settingsCoordinator;
+    private readonly IModuleHost _moduleHost;
     private readonly ILogger<MainWindow> _logger;
     private readonly CancellationTokenSource _lifetimeCts = new();
 
@@ -42,6 +44,7 @@ public sealed partial class MainWindow : Window, IDisposable
         IDisplayMonitorService monitorService,
         IslandWindow islandWindow,
         IslandSettingsCoordinator settingsCoordinator,
+        IModuleHost moduleHost,
         ILogger<MainWindow> logger)
     {
         ArgumentNullException.ThrowIfNull(appInfo);
@@ -50,6 +53,7 @@ public sealed partial class MainWindow : Window, IDisposable
         ArgumentNullException.ThrowIfNull(monitorService);
         ArgumentNullException.ThrowIfNull(islandWindow);
         ArgumentNullException.ThrowIfNull(settingsCoordinator);
+        ArgumentNullException.ThrowIfNull(moduleHost);
         ArgumentNullException.ThrowIfNull(logger);
 
         _appInfo = appInfo;
@@ -58,6 +62,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _monitorService = monitorService;
         _islandWindow = islandWindow;
         _settingsCoordinator = settingsCoordinator;
+        _moduleHost = moduleHost;
         _logger = logger;
 
         _suppressEvents = true;
@@ -66,6 +71,7 @@ public sealed partial class MainWindow : Window, IDisposable
         PopulateInitialState();
 
         _settingsCoordinator.SettingsChanged += OnSettingsCoordinatorChanged;
+        _moduleHost.ModulesUpdated += OnHostModulesUpdated;
         AppWindow.Closing += OnAppWindowClosing;
         Closed += OnWindowClosed;
 
@@ -79,6 +85,7 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         RefreshMonitorOptions();
         SyncUiFromSettings(_settingsCoordinator.CurrentSettings);
+        RefreshModulesList();
         AppWindow.Show();
         Activate();
     }
@@ -98,6 +105,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _disposed = true;
         _settingsCoordinator.SettingsChanged -= OnSettingsCoordinatorChanged;
+        _moduleHost.ModulesUpdated -= OnHostModulesUpdated;
         _lifetimeCts.Cancel();
         _lifetimeCts.Dispose();
     }
@@ -129,6 +137,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         RefreshMonitorOptions();
         SyncUiFromSettings(_settingsCoordinator.CurrentSettings);
+        RefreshModulesList();
 
         string? packagedExe = WindowsUpdateInstaller.ResolvePackagedExecutable();
         _suppressEvents = true;
@@ -235,6 +244,117 @@ public sealed partial class MainWindow : Window, IDisposable
     private void OnSettingsCoordinatorChanged(object? sender, IslandShellSettings settings)
     {
         DispatcherQueue.TryEnqueue(() => SyncUiFromSettings(settings));
+    }
+
+    private void OnHostModulesUpdated(object? sender, EventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        DispatcherQueue.TryEnqueue(RefreshModulesList);
+    }
+
+    private void RefreshModulesList()
+    {
+        _suppressEvents = true;
+        try
+        {
+            ModulesListPanel.Children.Clear();
+            IReadOnlyList<ModuleRuntimeInfo> modules = _moduleHost.Modules;
+            if (modules.Count == 0)
+            {
+                ModulesListPanel.Children.Add(new TextBlock
+                {
+                    Text = "No modules registered yet.",
+                    Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                });
+                return;
+            }
+
+            foreach (ModuleRuntimeInfo info in modules)
+            {
+                StackPanel row = new() { Spacing = 4 };
+                Grid headerGrid = new() { ColumnSpacing = 8 };
+                headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                ToggleSwitch toggle = new()
+                {
+                    Header = info.Descriptor.DisplayName,
+                    IsOn = info.IsEnabled,
+                    Tag = info.Descriptor.Id,
+                };
+                toggle.Toggled += OnModuleToggleChanged;
+                Grid.SetColumn(toggle, 0);
+                headerGrid.Children.Add(toggle);
+
+                if (info.ActivationState == ModuleActivationState.Faulted)
+                {
+                    Button retryBtn = new()
+                    {
+                        Content = "Retry",
+                        Tag = info.Descriptor.Id,
+                        VerticalAlignment = VerticalAlignment.Bottom,
+                    };
+                    retryBtn.Click += OnRetryModuleClick;
+                    Grid.SetColumn(retryBtn, 1);
+                    headerGrid.Children.Add(retryBtn);
+                }
+
+                string stateLine = $"{info.ActivationState} • {info.Snapshot.StateKind} — {info.Descriptor.Description}";
+                TextBlock metaText = new()
+                {
+                    Text = stateLine,
+                    TextWrapping = TextWrapping.Wrap,
+                    Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                    Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+                };
+
+                row.Children.Add(headerGrid);
+                row.Children.Add(metaText);
+                ModulesListPanel.Children.Add(row);
+            }
+        }
+        finally
+        {
+            _suppressEvents = false;
+        }
+    }
+
+    private async void OnModuleToggleChanged(object sender, RoutedEventArgs e)
+    {
+        if (_suppressEvents || sender is not ToggleSwitch { Tag: string moduleId } toggle)
+        {
+            return;
+        }
+
+        try
+        {
+            await _moduleHost.SetModuleEnabledAsync(moduleId, toggle.IsOn, _lifetimeCts.Token);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            LogUiOperationFailed(_logger, ex, $"toggle module {moduleId}");
+        }
+    }
+
+    private async void OnRetryModuleClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string moduleId })
+        {
+            return;
+        }
+
+        try
+        {
+            await _moduleHost.RetryModuleAsync(moduleId, _lifetimeCts.Token);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            LogUiOperationFailed(_logger, ex, $"retry module {moduleId}");
+        }
     }
 
     private void OnShellToggleChanged(object sender, RoutedEventArgs e)
