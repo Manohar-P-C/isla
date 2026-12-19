@@ -63,7 +63,7 @@
                         VerticalAlignment="Center"
                         Foreground="#94A3B8"
                         Style="{StaticResource IslaCaptionTextStyle}"
-                        Text="v0.2.0" />
+                        Text="v0.3.0" />
 
                     <ProgressBar
                         x:Name="CompactLoadingBar"
@@ -77,10 +77,11 @@
                 <!-- Expanded Card -->
                 <Grid
                     x:Name="ExpandedCard"
-                    Padding="16,14"
-                    RowSpacing="12"
+                    Padding="16,12"
+                    RowSpacing="10"
                     Visibility="Collapsed">
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
@@ -135,9 +136,26 @@
                             Style="{StaticResource IslaActionChipButtonStyle}" />
                     </Grid>
 
+                    <!-- Host-agnostic module switcher strip -->
+                    <ScrollViewer
+                        x:Name="ModuleTabsScroll"
+                        Grid.Row="1"
+                        HorizontalScrollBarVisibility="Auto"
+                        HorizontalScrollMode="Auto"
+                        VerticalScrollBarVisibility="Disabled"
+                        VerticalScrollMode="Disabled"
+                        Visibility="Collapsed">
+                        <StackPanel
+                            x:Name="ModuleTabsPanel"
+                            Orientation="Horizontal"
+                            Spacing="6" />
+                    </ScrollViewer>
+
+                    <!-- Generic shared module state card (Ready, Loading, Empty, PermissionRequired, Error, Unavailable) -->
                     <Border
                         x:Name="ExpandedInnerCard"
-                        Grid.Row="1"
+                        Grid.Row="2"
+                        Padding="12,10"
                         Background="#18FFFFFF"
                         BorderBrush="#1FFFFFFF"
                         Style="{StaticResource IslaInnerCardStyle}">
@@ -145,12 +163,30 @@
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="*" />
                                 <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
                             <StackPanel
                                 Grid.Row="0"
-                                VerticalAlignment="Center"
-                                Spacing="4">
+                                VerticalAlignment="Top"
+                                Spacing="5">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Border
+                                        x:Name="ModuleStateBadgeBorder"
+                                        Padding="6,2"
+                                        CornerRadius="6"
+                                        Visibility="Collapsed">
+                                        <TextBlock
+                                            x:Name="ModuleStateBadgeText"
+                                            Style="{StaticResource IslaCaptionTextStyle}" />
+                                    </Border>
+                                    <TextBlock
+                                        x:Name="DisplayMetaText"
+                                        VerticalAlignment="Center"
+                                        Foreground="#94A3B8"
+                                        Style="{StaticResource IslaCaptionTextStyle}" />
+                                </StackPanel>
+
                                 <TextBlock
                                     x:Name="ExpandedHeadlineText"
                                     Foreground="#F8FAFC"
@@ -161,21 +197,45 @@
                                     Foreground="#CBD5E1"
                                     Style="{StaticResource IslaBodyTextStyle}" />
                                 <TextBlock
-                                    x:Name="DisplayMetaText"
+                                    x:Name="RemediationHintText"
                                     Foreground="#94A3B8"
-                                    Style="{StaticResource IslaCaptionTextStyle}" />
+                                    Style="{StaticResource IslaCaptionTextStyle}"
+                                    TextWrapping="Wrap"
+                                    Visibility="Collapsed" />
+                            </StackPanel>
+
+                            <StackPanel
+                                x:Name="ModuleActionsPanel"
+                                Grid.Row="1"
+                                Orientation="Horizontal"
+                                Spacing="8"
+                                Visibility="Collapsed">
+                                <Button
+                                    x:Name="ModulePrimaryActionButton"
+                                    Click="OnModulePrimaryActionClick"
+                                    PointerEntered="OnControlButtonPointerEntered"
+                                    PointerExited="OnControlButtonPointerExited"
+                                    Style="{StaticResource IslaActionChipButtonStyle}"
+                                    Visibility="Collapsed" />
+                                <Button
+                                    x:Name="ModuleSecondaryActionButton"
+                                    Click="OnModuleSecondaryActionClick"
+                                    PointerEntered="OnControlButtonPointerEntered"
+                                    PointerExited="OnControlButtonPointerExited"
+                                    Style="{StaticResource IslaActionChipButtonStyle}"
+                                    Visibility="Collapsed" />
                             </StackPanel>
 
                             <ProgressBar
                                 x:Name="ExpandedLoadingBar"
-                                Grid.Row="1"
+                                Grid.Row="2"
                                 Height="2.5"
                                 IsIndeterminate="True"
                                 Visibility="Collapsed" />
                         </Grid>
                     </Border>
 
-                    <Grid Grid.Row="2" ColumnSpacing="8">
+                    <Grid Grid.Row="3" ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />

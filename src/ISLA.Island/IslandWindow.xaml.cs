@@ -2,6 +2,7 @@ using System.Numerics;
 using ISLA.Core;
 using ISLA.Core.Design;
 using ISLA.Core.Island;
+using ISLA.Core.Modules;
 using ISLA.Core.Motion;
 using ISLA.Core.Settings;
 using ISLA.Island.Design;
@@ -12,18 +13,18 @@ using Microsoft.UI.Composition;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
-
 using WinRT.Interop;
 
 namespace ISLA.Island;
 
 /// <summary>
-/// Floating top-edge WinUI 3 island shell window with design-system tokens, interruptible motion,
-/// non-activating Win32 styles, multi-monitor DPI placement, and reduced-motion compliance.
+/// Floating top-edge WinUI 3 island shell window rendering host-agnostic <see cref="IModuleHost"/> snapshots
+/// with design-system tokens, interruptible motion, non-activating Win32 styles, and reduced-motion support.
 /// </summary>
 public sealed partial class IslandWindow : Window, IDisposable
 {
@@ -33,6 +34,7 @@ public sealed partial class IslandWindow : Window, IDisposable
     private readonly IDisplayMonitorService _monitorService;
     private readonly IFullscreenDetector _fullscreenDetector;
     private readonly IslandStateController _stateController;
+    private readonly IModuleHost? _moduleHost;
     private readonly ILogger<IslandWindow> _logger;
 
     private readonly NativeIslandWindowController _nativeController;
@@ -46,6 +48,8 @@ public sealed partial class IslandWindow : Window, IDisposable
     private IslandThemePalette _activePalette;
     private PixelRect _lastPlacedBounds;
     private IslandStateSnapshot _renderedSnapshot;
+    private ModulePresentationSnapshot? _activeModuleSnapshot;
+    private bool _hasHostStatusOverride;
     private double _lastMonitorScaleFactor = 1.0;
     private bool _hasShownOnce;
     private bool _isPointerHoverActive;
@@ -58,6 +62,7 @@ public sealed partial class IslandWindow : Window, IDisposable
         IFullscreenDetector fullscreenDetector,
         IslandStateController stateController,
         ILogger<IslandWindow> logger,
+        IModuleHost? moduleHost = null,
         IslandShellSettings? initialSettings = null)
     {
         ArgumentNullException.ThrowIfNull(appInfo);
@@ -70,6 +75,7 @@ public sealed partial class IslandWindow : Window, IDisposable
         _monitorService = monitorService;
         _fullscreenDetector = fullscreenDetector;
         _stateController = stateController;
+        _moduleHost = moduleHost;
         _logger = logger;
         _settings = initialSettings ?? new IslandShellSettings();
         _activePalette = IslandDesignTokens.ResolvePalette(_settings.ThemePreset, _settings.SurfaceOpacity);
@@ -109,12 +115,21 @@ public sealed partial class IslandWindow : Window, IDisposable
         _pointerHoverPollTimer.Start();
 
         _stateController.StateChanged += OnIslandStateChanged;
+        if (_moduleHost is not null)
+        {
+            _moduleHost.ActiveSnapshotChanged += OnHostActiveSnapshotChanged;
+            _moduleHost.ModulesUpdated += OnHostModulesUpdated;
+            _activeModuleSnapshot = _moduleHost.ActiveSnapshot;
+        }
+
         Closed += OnWindowClosed;
 
         CompactBadgeText.Text = $"v{_appInfo.VersionText}";
         ExpandedVersionText.Text = $"v{_appInfo.VersionText}";
 
         ApplyThemePalette();
+        SyncStateFromActiveModule();
+        RefreshModuleSwitcher();
         ApplySnapshot(_stateController.Current, snapImmediately: true);
     }
 
@@ -133,7 +148,15 @@ public sealed partial class IslandWindow : Window, IDisposable
 
     public void SetStatus(IslandStatusKind kind, string compactLabel, string detailSubtitle)
     {
-        _stateController.SetStatus(kind, compactLabel, detailSubtitle);
+        _hasHostStatusOverride = kind != IslandStatusKind.Idle;
+        if (_hasHostStatusOverride)
+        {
+            _stateController.SetStatus(kind, compactLabel, detailSubtitle);
+        }
+        else
+        {
+            SyncStateFromActiveModule();
+        }
     }
 
     public void ToggleFromExternalCommand()
@@ -155,6 +178,12 @@ public sealed partial class IslandWindow : Window, IDisposable
         _pointerHoverPollTimer.Stop();
         _motionDriver.Dispose();
         _stateController.StateChanged -= OnIslandStateChanged;
+        if (_moduleHost is not null)
+        {
+            _moduleHost.ActiveSnapshotChanged -= OnHostActiveSnapshotChanged;
+            _moduleHost.ModulesUpdated -= OnHostModulesUpdated;
+        }
+
         _nativeController.EnvironmentChanged -= OnNativeEnvironmentChanged;
         _nativeController.ToggleHotKeyPressed -= OnToggleHotKeyPressed;
         _nativeController.Dispose();
@@ -174,6 +203,60 @@ public sealed partial class IslandWindow : Window, IDisposable
             presenter.IsMinimizable = false;
             presenter.IsAlwaysOnTop = true;
         }
+    }
+
+    private void OnHostActiveSnapshotChanged(object? sender, ModulePresentationSnapshot? snapshot)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            _activeModuleSnapshot = snapshot;
+            if (!_hasHostStatusOverride)
+            {
+                SyncStateFromActiveModule();
+            }
+
+            UpdateModulePresentationUi();
+        });
+    }
+
+    private void OnHostModulesUpdated(object? sender, EventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        DispatcherQueue.TryEnqueue(RefreshModuleSwitcher);
+    }
+
+    private void SyncStateFromActiveModule()
+    {
+        if (_activeModuleSnapshot is null)
+        {
+            _stateController.SetStatus(IslandStatusKind.Idle, "ISLA", "Desktop companion ready");
+            return;
+        }
+
+        IslandStatusKind statusKind = _activeModuleSnapshot.StateKind switch
+        {
+            ModuleStateKind.Loading => IslandStatusKind.Loading,
+            ModuleStateKind.Error => IslandStatusKind.Error,
+            ModuleStateKind.PermissionRequired => IslandStatusKind.Error,
+            ModuleStateKind.Empty or ModuleStateKind.Unavailable => IslandStatusKind.Idle,
+            ModuleStateKind.Ready when !string.Equals(_activeModuleSnapshot.CompactText, "Ready", StringComparison.OrdinalIgnoreCase) => IslandStatusKind.Active,
+            _ => IslandStatusKind.Idle,
+        };
+
+        string compactLabel = string.Equals(_activeModuleSnapshot.CompactText, "Ready", StringComparison.OrdinalIgnoreCase)
+            ? "ISLA"
+            : _activeModuleSnapshot.CompactText;
+
+        _stateController.SetStatus(statusKind, compactLabel, _activeModuleSnapshot.DetailText);
     }
 
     private void OnIslandStateChanged(object? sender, IslandStateSnapshot snapshot)
@@ -326,6 +409,7 @@ public sealed partial class IslandWindow : Window, IDisposable
         ExpandedHeadlineText.Foreground = primaryText;
         ExpandedDetailText.Foreground = secondaryText;
         DisplayMetaText.Foreground = mutedText;
+        RemediationHintText.Foreground = mutedText;
         ExpandedHintText.Foreground = mutedText;
         ExpandedLoadingBar.Foreground = accentBrush;
 
@@ -333,7 +417,11 @@ public sealed partial class IslandWindow : Window, IDisposable
         IslandThemeResources.ApplyControlButtonTheme(DismissButton, palette, isPrimary: false);
         IslandThemeResources.ApplyControlButtonTheme(SwitchModeButton, palette, isPrimary: false);
         IslandThemeResources.ApplyControlButtonTheme(OpenSettingsButton, palette, isPrimary: true);
+        IslandThemeResources.ApplyControlButtonTheme(ModulePrimaryActionButton, palette, isPrimary: false);
+        IslandThemeResources.ApplyControlButtonTheme(ModuleSecondaryActionButton, palette, isPrimary: false);
 
+        RefreshModuleSwitcher();
+        UpdateModulePresentationUi();
         UpdateStatusDecorations(_renderedSnapshot);
     }
 
@@ -347,14 +435,135 @@ public sealed partial class IslandWindow : Window, IDisposable
         UpdateStatusDecorations(snapshot);
 
         CompactLabelText.Text = snapshot.CompactLabel;
-        ExpandedHeadlineText.Text = snapshot.CompactLabel;
-        ExpandedDetailText.Text = snapshot.DetailSubtitle;
         DisplayMetaText.Text = $"{targetMonitor.FriendlyLabel} • {(_settings.PlacementMode == IslandPlacementMode.TopEdgeNotch ? "Notch" : "Floating")}";
+
+        UpdateModulePresentationUi();
 
         PinButton.Content = snapshot.IsPinnedExpanded ? "Pinned" : "Pin";
         SwitchModeButton.Content = _settings.PlacementMode == IslandPlacementMode.TopEdgeNotch
             ? "Float Mode"
             : "Notch Mode";
+    }
+
+    private void UpdateModulePresentationUi()
+    {
+        ModulePresentationSnapshot? mod = _activeModuleSnapshot;
+        if (_hasHostStatusOverride || mod is null)
+        {
+            ExpandedHeadlineText.Text = _renderedSnapshot.CompactLabel;
+            ExpandedDetailText.Text = _renderedSnapshot.DetailSubtitle;
+            ModuleStateBadgeBorder.Visibility = Visibility.Collapsed;
+            RemediationHintText.Visibility = Visibility.Collapsed;
+            ModuleActionsPanel.Visibility = Visibility.Collapsed;
+            ModulePrimaryActionButton.Visibility = Visibility.Collapsed;
+            ModuleSecondaryActionButton.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        ExpandedHeadlineText.Text = mod.Headline;
+        ExpandedDetailText.Text = mod.DetailText;
+
+        string? badgeLabel = mod.StateKind switch
+        {
+            ModuleStateKind.Loading => "LOADING",
+            ModuleStateKind.Empty => "EMPTY",
+            ModuleStateKind.PermissionRequired => "PERMISSION",
+            ModuleStateKind.Error => "ERROR",
+            ModuleStateKind.Unavailable => "DISABLED",
+            _ => null,
+        };
+
+        if (badgeLabel is not null)
+        {
+            IslandStatusKind badgeStatus = mod.StateKind switch
+            {
+                ModuleStateKind.Loading => IslandStatusKind.Loading,
+                ModuleStateKind.Error or ModuleStateKind.PermissionRequired => IslandStatusKind.Error,
+                _ => IslandStatusKind.Idle,
+            };
+
+            Color statusColor = IslandThemeResources.ResolveStatusColor(_activePalette, badgeStatus);
+            ModuleStateBadgeBorder.Background = new SolidColorBrush(Color.FromArgb(42, statusColor.R, statusColor.G, statusColor.B));
+            ModuleStateBadgeText.Foreground = new SolidColorBrush(statusColor);
+            ModuleStateBadgeText.Text = badgeLabel;
+            ModuleStateBadgeBorder.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            ModuleStateBadgeBorder.Visibility = Visibility.Collapsed;
+        }
+
+        if (!string.IsNullOrWhiteSpace(mod.RemediationHint))
+        {
+            RemediationHintText.Text = mod.RemediationHint;
+            RemediationHintText.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            RemediationHintText.Visibility = Visibility.Collapsed;
+        }
+
+        bool hasPrimary = !string.IsNullOrWhiteSpace(mod.PrimaryActionId) && !string.IsNullOrWhiteSpace(mod.PrimaryActionLabel);
+        bool hasSecondary = !string.IsNullOrWhiteSpace(mod.SecondaryActionId) && !string.IsNullOrWhiteSpace(mod.SecondaryActionLabel);
+
+        if (hasPrimary)
+        {
+            ModulePrimaryActionButton.Content = mod.PrimaryActionLabel;
+            ModulePrimaryActionButton.Tag = mod.PrimaryActionId;
+            ModulePrimaryActionButton.IsEnabled = mod.IsPrimaryActionEnabled;
+            ModulePrimaryActionButton.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            ModulePrimaryActionButton.Visibility = Visibility.Collapsed;
+        }
+
+        if (hasSecondary)
+        {
+            ModuleSecondaryActionButton.Content = mod.SecondaryActionLabel;
+            ModuleSecondaryActionButton.Tag = mod.SecondaryActionId;
+            ModuleSecondaryActionButton.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            ModuleSecondaryActionButton.Visibility = Visibility.Collapsed;
+        }
+
+        ModuleActionsPanel.Visibility = (hasPrimary || hasSecondary) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void RefreshModuleSwitcher()
+    {
+        ModuleTabsPanel.Children.Clear();
+        if (_moduleHost is null)
+        {
+            ModuleTabsScroll.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        IReadOnlyList<ModuleRuntimeInfo> modules = [.. _moduleHost.Modules.Where(m => m.IsEnabled)];
+        if (modules.Count <= 1)
+        {
+            ModuleTabsScroll.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        Style chipStyle = (Style)RootCanvas.Resources["IslaActionChipButtonStyle"];
+        foreach (ModuleRuntimeInfo info in modules)
+        {
+            bool isSelected = string.Equals(info.Descriptor.Id, _moduleHost.ActiveModuleId, StringComparison.OrdinalIgnoreCase);
+            Button tabButton = new()
+            {
+                Content = info.Descriptor.DisplayName,
+                Tag = info.Descriptor.Id,
+                Style = chipStyle,
+            };
+            IslandThemeResources.ApplyControlButtonTheme(tabButton, _activePalette, isPrimary: isSelected);
+            tabButton.Click += OnModuleTabClick;
+            ModuleTabsPanel.Children.Add(tabButton);
+        }
+
+        ModuleTabsScroll.Visibility = Visibility.Visible;
     }
 
     private void UpdateStatusDecorations(IslandStateSnapshot snapshot)
@@ -389,6 +598,34 @@ public sealed partial class IslandWindow : Window, IDisposable
         fadeAnim.InsertKeyFrame(1f, 1.0f);
         fadeAnim.Duration = MotionTokens.ReducedMotionSpec.ContentFadeDuration;
         visual.StartAnimation(nameof(visual.Opacity), fadeAnim);
+    }
+
+    private async void OnModuleTabClick(object sender, RoutedEventArgs e)
+    {
+        if (_moduleHost is not null && sender is Button { Tag: string moduleId })
+        {
+            await _moduleHost.SelectModuleAsync(moduleId);
+        }
+    }
+
+    private async void OnModulePrimaryActionClick(object sender, RoutedEventArgs e)
+    {
+        await InvokeModuleButtonActionAsync(sender as Button);
+    }
+
+    private async void OnModuleSecondaryActionClick(object sender, RoutedEventArgs e)
+    {
+        await InvokeModuleButtonActionAsync(sender as Button);
+    }
+
+    private async Task InvokeModuleButtonActionAsync(Button? button)
+    {
+        if (_moduleHost is null || _activeModuleSnapshot is null || button?.Tag is not string actionId)
+        {
+            return;
+        }
+
+        await _moduleHost.InvokeModuleActionAsync(_activeModuleSnapshot.ModuleId, actionId);
     }
 
     private void OnRootPointerEntered(object sender, PointerRoutedEventArgs e)
