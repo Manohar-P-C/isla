@@ -1,7 +1,15 @@
 <UserControl
     x:Class="ISLA.Island.Controls.ClipboardModuleView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:design="using:ISLA.Island.Design">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <design:IslandTokens />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
     <Grid RowSpacing="8">
         <Border
             x:Name="ConsentPanel"
@@ -9,7 +17,7 @@
             CornerRadius="10"
             BorderThickness="1"
             Visibility="Collapsed">
-            <StackPanel Spacing="8">
+            <StackPanel Spacing="6">
                 <TextBlock
                     x:Name="ConsentHeadlineText"
                     Style="{StaticResource IslaCompactLabelTextStyle}"
@@ -17,7 +25,7 @@
                 <TextBlock
                     x:Name="ConsentBodyText"
                     Style="{StaticResource IslaBodyTextStyle}"
-                    Text="ISLA only monitors copied text, links, and images after you opt in. Password managers are excluded automatically and entries remain on this device." />
+                    Text="Monitors copied text, links, and images locally on this device. Password managers are excluded automatically." />
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button
                         x:Name="EnableHistoryButton"

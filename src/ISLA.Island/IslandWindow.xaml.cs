@@ -251,7 +251,6 @@ public sealed partial class IslandWindow : Window, IDisposable
         {
             ModuleStateKind.Loading => IslandStatusKind.Loading,
             ModuleStateKind.Error => IslandStatusKind.Error,
-            ModuleStateKind.PermissionRequired => IslandStatusKind.Error,
             ModuleStateKind.Empty or ModuleStateKind.Unavailable => IslandStatusKind.Idle,
             ModuleStateKind.Ready when !string.Equals(_activeModuleSnapshot.CompactText, "Ready", StringComparison.OrdinalIgnoreCase) => IslandStatusKind.Active,
             _ => IslandStatusKind.Idle,
@@ -489,8 +488,8 @@ public sealed partial class IslandWindow : Window, IDisposable
         {
             IslandStatusKind badgeStatus = mod.StateKind switch
             {
-                ModuleStateKind.Loading => IslandStatusKind.Loading,
-                ModuleStateKind.Error or ModuleStateKind.PermissionRequired => IslandStatusKind.Error,
+                ModuleStateKind.Loading or ModuleStateKind.PermissionRequired => IslandStatusKind.Loading,
+                ModuleStateKind.Error => IslandStatusKind.Error,
                 _ => IslandStatusKind.Idle,
             };
 
@@ -505,7 +504,8 @@ public sealed partial class IslandWindow : Window, IDisposable
             ModuleStateBadgeBorder.Visibility = Visibility.Collapsed;
         }
 
-        if (!string.IsNullOrWhiteSpace(mod.RemediationHint))
+        bool suppressDuplicateHint = mod.DetailModel is ClipboardViewPayload { HasConsent: false };
+        if (!suppressDuplicateHint && !string.IsNullOrWhiteSpace(mod.RemediationHint))
         {
             RemediationHintText.Text = mod.RemediationHint;
             RemediationHintText.Visibility = Visibility.Visible;
