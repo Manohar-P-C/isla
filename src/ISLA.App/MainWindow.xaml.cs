@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using ISLA.Core;
 using ISLA.Core.Design;
 using ISLA.Core.Modules;
@@ -33,6 +34,7 @@ public sealed partial class MainWindow : Window, IDisposable
     private readonly CancellationTokenSource _lifetimeCts = new();
 
     private ReleaseInfo? _availableRelease;
+    private string? _lastModulesRenderSignature;
     private bool _suppressEvents;
     private bool _allowClose;
     private bool _disposed;
@@ -258,11 +260,18 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void RefreshModulesList()
     {
+        IReadOnlyList<ModuleRuntimeInfo> modules = _moduleHost.Modules;
+        string signature = BuildModulesRenderSignature(modules);
+        if (string.Equals(signature, _lastModulesRenderSignature, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _lastModulesRenderSignature = signature;
         _suppressEvents = true;
         try
         {
             ModulesListPanel.Children.Clear();
-            IReadOnlyList<ModuleRuntimeInfo> modules = _moduleHost.Modules;
             if (modules.Count == 0)
             {
                 ModulesListPanel.Children.Add(new TextBlock
@@ -314,6 +323,11 @@ public sealed partial class MainWindow : Window, IDisposable
 
                 row.Children.Add(headerGrid);
                 row.Children.Add(metaText);
+                if (info.IsEnabled && info.Snapshot.DetailModel is ClipboardViewPayload clipPayload)
+                {
+                    row.Children.Add(BuildClipboardSettingsPanel(info.Descriptor.Id, clipPayload));
+                }
+
                 ModulesListPanel.Children.Add(row);
             }
         }
@@ -355,6 +369,102 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             LogUiOperationFailed(_logger, ex, $"retry module {moduleId}");
         }
+    }
+
+    private Border BuildClipboardSettingsPanel(string moduleId, ClipboardViewPayload clip)
+    {
+        StackPanel body = new() { Spacing = 8 };
+
+        ToggleSwitch consentToggle = new()
+        {
+            Header = "Monitor Clipboard History (Consent Required)",
+            IsOn = clip.HasConsent,
+        };
+        consentToggle.Toggled += async (_, _) =>
+        {
+            if (_suppressEvents)
+            {
+                return;
+            }
+
+            try
+            {
+                string action = consentToggle.IsOn ? "grant-consent" : "revoke-consent";
+                await _moduleHost.InvokeModuleActionAsync(moduleId, action, _lifetimeCts.Token);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                LogUiOperationFailed(_logger, ex, "toggle clipboard consent");
+            }
+        };
+        body.Children.Add(consentToggle);
+
+        StackPanel controlsRow = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+        controlsRow.Children.Add(BuildClipboardPolicyButton(moduleId, clip.RetentionHours == 24 ? "24h (Active)" : "Retention: 24h", "set-retention:24"));
+        controlsRow.Children.Add(BuildClipboardPolicyButton(moduleId, clip.RetentionHours == 168 ? "7d (Active)" : "Retention: 7d", "set-retention:168"));
+        controlsRow.Children.Add(BuildClipboardPolicyButton(moduleId, clip.MaxItems == 50 ? "Max 50 (Active)" : "Max 50", "set-max-items:50"));
+        controlsRow.Children.Add(BuildClipboardPolicyButton(moduleId, "Clear All History", "clear-all"));
+        body.Children.Add(controlsRow);
+
+        TextBlock excludedSummary = new()
+        {
+            Text = string.Create(CultureInfo.InvariantCulture, $"Excluded apps: {string.Join(", ", clip.ExcludedApps)} · Saved entries: {clip.TotalCount}"),
+            TextWrapping = TextWrapping.Wrap,
+            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+        };
+        body.Children.Add(excludedSummary);
+
+        return new Border
+        {
+            Margin = new Thickness(0, 6, 0, 2),
+            Padding = new Thickness(12, 10, 12, 10),
+            CornerRadius = new CornerRadius(8),
+            Background = (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"],
+            Child = body,
+        };
+    }
+
+    private Button BuildClipboardPolicyButton(string moduleId, string label, string actionId)
+    {
+        Button btn = new() { Content = label };
+        btn.Click += async (_, _) =>
+        {
+            try
+            {
+                await _moduleHost.InvokeModuleActionAsync(moduleId, actionId, _lifetimeCts.Token);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                LogUiOperationFailed(_logger, ex, $"clipboard action {actionId}");
+            }
+        };
+        return btn;
+    }
+
+    private static string BuildModulesRenderSignature(IReadOnlyList<ModuleRuntimeInfo> modules)
+    {
+        System.Text.StringBuilder sb = new();
+        foreach (ModuleRuntimeInfo m in modules)
+        {
+            _ = sb.Append(m.Descriptor.Id)
+                .Append('|').Append(m.IsEnabled)
+                .Append('|').Append(m.ActivationState)
+                .Append('|').Append(m.Snapshot.StateKind);
+            if (m.Snapshot.DetailModel is ClipboardViewPayload clip)
+            {
+                _ = sb.Append("|clip:")
+                    .Append(clip.HasConsent)
+                    .Append(':').Append(clip.TotalCount)
+                    .Append(':').Append(clip.RetentionHours)
+                    .Append(':').Append(clip.MaxItems)
+                    .Append(':').Append(string.Join(',', clip.ExcludedApps));
+            }
+
+            _ = sb.Append(';');
+        }
+
+        return sb.ToString();
     }
 
     private void OnShellToggleChanged(object sender, RoutedEventArgs e)

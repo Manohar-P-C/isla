@@ -4,6 +4,7 @@ using ISLA.Core.Island;
 using ISLA.Core.Modules;
 using ISLA.Core.Settings;
 using ISLA.Island;
+using ISLA.Modules;
 using ISLA.Storage;
 using ISLA.Updates;
 using ISLA.Windows;
@@ -51,6 +52,7 @@ public sealed partial class App : Application, IDisposable
         services.AddIslaStorage();
         services.AddIslaUpdates();
         services.AddIslaWindows();
+        services.AddIslaModules(SynchronizationContext.Current);
         services.AddIslaIsland();
         services.AddSingleton<IIslaModule, SampleCompanionModule>();
         services.AddSingleton<IslandSettingsCoordinator>();

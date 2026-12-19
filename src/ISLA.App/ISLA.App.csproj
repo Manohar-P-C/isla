@@ -27,6 +27,7 @@
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
     <ProjectReference Include="..\ISLA.Core\ISLA.Core.csproj" />
     <ProjectReference Include="..\ISLA.Island\ISLA.Island.csproj" />
+    <ProjectReference Include="..\ISLA.Modules\ISLA.Modules.csproj" />
     <ProjectReference Include="..\ISLA.Storage\ISLA.Storage.csproj" />
     <ProjectReference Include="..\ISLA.Updates\ISLA.Updates.csproj" />
     <ProjectReference Include="..\ISLA.Windows\ISLA.Windows.csproj" />
