@@ -475,6 +475,80 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
         ModulesUpdated?.Invoke(this, EventArgs.Empty);
     }
 
+    public async Task<bool> TryDropFilesAsync(IReadOnlyList<string> paths, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        if (paths.Count == 0)
+        {
+            return false;
+        }
+
+        ManagedModuleEntry? targetEntry;
+        lock (_stateSync)
+        {
+            targetEntry = GetOrderedEntriesLocked()
+                .FirstOrDefault(e =>
+                    e.Settings.IsEnabled &&
+                    e.ActivationState == ModuleActivationState.Active &&
+                    e.Module is IModuleDropTarget dropTarget &&
+                    dropTarget.CanAcceptFiles(paths));
+        }
+
+        if (targetEntry is null)
+        {
+            return false;
+        }
+
+        await SelectModuleAsync(targetEntry.Descriptor.Id, cancellationToken).ConfigureAwait(false);
+
+        ModulePresentationSnapshot? nextActive;
+        bool activeUpdated;
+
+        await _lifecycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (targetEntry.ActivationState != ModuleActivationState.Active ||
+                targetEntry.Module is not IModuleDropTarget dropTarget)
+            {
+                return false;
+            }
+
+            try
+            {
+                await dropTarget.HandleDroppedFilesAsync(paths, cancellationToken).ConfigureAwait(false);
+                ModulePresentationSnapshot latest = targetEntry.Module.GetSnapshot();
+                lock (_stateSync)
+                {
+                    targetEntry.Snapshot = latest;
+                    targetEntry.ConsecutiveFailures = 0;
+                    targetEntry.LastError = null;
+                    activeUpdated = PublishActiveChangeLocked(out nextActive);
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                await RecordModuleFaultAsync(targetEntry, "HandleDrop", ex, cancellationToken).ConfigureAwait(false);
+                return false;
+            }
+        }
+        finally
+        {
+            _lifecycleGate.Release();
+        }
+
+        if (activeUpdated)
+        {
+            ActiveSnapshotChanged?.Invoke(this, nextActive);
+        }
+
+        ModulesUpdated?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
     private async Task InitializeAndActivateEntryAsync(
         ManagedModuleEntry entry,
         CancellationToken cancellationToken,

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <ProjectReference Include="..\..\src\ISLA.Core\ISLA.Core.csproj" />
+    <ProjectReference Include="..\..\src\ISLA.Modules\ISLA.Modules.csproj" />
+    <ProjectReference Include="..\..\src\ISLA.Storage\ISLA.Storage.csproj" />
+    <ProjectReference Include="..\..\src\ISLA.Windows\ISLA.Windows.csproj" />
+  </ItemGroup>
+</Project>

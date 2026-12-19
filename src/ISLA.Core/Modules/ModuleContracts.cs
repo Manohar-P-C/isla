@@ -54,7 +54,8 @@ public sealed record ModulePresentationSnapshot(
     bool IsPrimaryActionEnabled = true,
     string? SecondaryActionId = null,
     string? SecondaryActionLabel = null,
-    string? RemediationHint = null)
+    string? RemediationHint = null,
+    object? DetailModel = null)
 {
     public static ModulePresentationSnapshot CreateLoading(
         string moduleId,
@@ -205,6 +206,16 @@ public interface IModuleContext
 }
 
 /// <summary>
+/// Optional capability implemented by modules (such as File Shelf) that accept dragged desktop files or folders.
+/// </summary>
+public interface IModuleDropTarget
+{
+    bool CanAcceptFiles(IReadOnlyList<string> paths);
+
+    Task HandleDroppedFilesAsync(IReadOnlyList<string> paths, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
 /// Lifecycle contract implemented by modular ISLA features (media, clipboard, widgets, etc.).
 /// </summary>
 public interface IIslaModule
@@ -256,4 +267,6 @@ public interface IModuleHost
     Task InvokeModuleActionAsync(string moduleId, string actionId, CancellationToken cancellationToken = default);
 
     Task RetryModuleAsync(string moduleId, CancellationToken cancellationToken = default);
+
+    Task<bool> TryDropFilesAsync(IReadOnlyList<string> paths, CancellationToken cancellationToken = default);
 }

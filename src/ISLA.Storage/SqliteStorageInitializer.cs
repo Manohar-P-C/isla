@@ -16,6 +16,7 @@ public sealed class SqliteStorageInitializer(StorageOptions options) : IIslaLife
 {
     private const int InitialSchemaVersion = 1;
     private const int ModuleSettingsSchemaVersion = 2;
+    private const int EverydayModulesSchemaVersion = 3;
 
     public string Name => "Storage";
 
@@ -44,6 +45,7 @@ public sealed class SqliteStorageInitializer(StorageOptions options) : IIslaLife
 
         await ApplyMigrationV1Async(connection, cancellationToken).ConfigureAwait(false);
         await ApplyMigrationV2Async(connection, cancellationToken).ConfigureAwait(false);
+        await ApplyMigrationV3Async(connection, cancellationToken).ConfigureAwait(false);
     }
 
     public Task ShutdownAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -114,6 +116,55 @@ public sealed class SqliteStorageInitializer(StorageOptions options) : IIslaLife
             """;
         migrateCommand.Parameters.AddWithValue("$version", ModuleSettingsSchemaVersion);
         migrateCommand.Parameters.AddWithValue("$name", "002_create_module_settings");
+        migrateCommand.Parameters.AddWithValue("$appliedUtc", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        await migrateCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task ApplyMigrationV3Async(
+        SqliteConnection connection,
+        CancellationToken cancellationToken)
+    {
+        if (await IsMigrationAppliedAsync(connection, EverydayModulesSchemaVersion, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        await using SqliteTransaction transaction = connection.BeginTransaction();
+        await using SqliteCommand migrateCommand = connection.CreateCommand();
+        migrateCommand.Transaction = transaction;
+        migrateCommand.CommandText = """
+            CREATE TABLE IF NOT EXISTS clipboard_items (
+                id TEXT PRIMARY KEY,
+                content_kind TEXT NOT NULL,
+                preview_text TEXT NOT NULL,
+                full_text TEXT NULL,
+                image_bytes BLOB NULL,
+                image_width INTEGER NOT NULL,
+                image_height INTEGER NOT NULL,
+                source_app TEXT NULL,
+                content_hash TEXT NOT NULL,
+                byte_size INTEGER NOT NULL,
+                is_pinned INTEGER NOT NULL,
+                created_utc TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS ix_clipboard_created ON clipboard_items(is_pinned DESC, created_utc DESC);
+            CREATE TABLE IF NOT EXISTS shelf_items (
+                id TEXT PRIMARY KEY,
+                full_path TEXT NOT NULL UNIQUE,
+                display_name TEXT NOT NULL,
+                is_directory INTEGER NOT NULL,
+                byte_size INTEGER NOT NULL,
+                is_pinned INTEGER NOT NULL,
+                added_utc TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS ix_shelf_pinned_added ON shelf_items(is_pinned DESC, added_utc DESC);
+            INSERT INTO schema_migrations (version, name, applied_utc)
+            VALUES ($version, $name, $appliedUtc);
+            """;
+        migrateCommand.Parameters.AddWithValue("$version", EverydayModulesSchemaVersion);
+        migrateCommand.Parameters.AddWithValue("$name", "003_create_everyday_module_tables");
         migrateCommand.Parameters.AddWithValue("$appliedUtc", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
         await migrateCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
 
@@ -244,6 +295,8 @@ public static class StorageServiceCollectionExtensions
         services.AddSingleton<IIslaLifecycleParticipant>(sp => sp.GetRequiredService<SqliteStorageInitializer>());
         services.AddSingleton<ISettingsStore, SqliteSettingsStore>();
         services.AddSingleton<IModuleSettingsStore, SqliteModuleSettingsStore>();
+        services.AddSingleton<IClipboardHistoryStore, SqliteClipboardHistoryStore>();
+        services.AddSingleton<IFileShelfStore, SqliteFileShelfStore>();
 
         return services;
     }

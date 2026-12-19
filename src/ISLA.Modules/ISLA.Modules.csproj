@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <RootNamespace>ISLA.Modules</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ISLA.Modules.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ISLA.Core\ISLA.Core.csproj" />
+    <ProjectReference Include="..\ISLA.Storage\ISLA.Storage.csproj" />
+    <ProjectReference Include="..\ISLA.Windows\ISLA.Windows.csproj" />
+  </ItemGroup>
+</Project>
