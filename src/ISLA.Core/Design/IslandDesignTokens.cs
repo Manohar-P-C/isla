@@ -142,9 +142,9 @@ public static class IslandDesignTokens
     // Typography ramp
     public static IslandTypographyToken ExpandedHeadlineTypography { get; } = new(14.0, 600, 18.0);
     public static IslandTypographyToken CompactLabelTypography { get; } = new(12.5, 600, 16.0);
-    public static IslandTypographyToken BodyTypography { get; } = new(12.0, 400, 17.0);
+    public static IslandTypographyToken BodyTypography { get; } = new(12.0, 400, 18.0);
     public static IslandTypographyToken ActionButtonTypography { get; } = new(11.5, 500, 15.0);
-    public static IslandTypographyToken CaptionTypography { get; } = new(11.0, 400, 14.0);
+    public static IslandTypographyToken CaptionTypography { get; } = new(11.0, 400, 16.0);
 
     // Shared semantic status colors
     public static IslaColor StatusIdleColor { get; } = IslaColor.ParseHex("#FF38BDF8");
