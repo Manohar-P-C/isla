@@ -17,6 +17,7 @@ public sealed unsafe class NativeIslandWindowController : IDisposable
 {
     private const uint WmMouseActivate = 0x0021;
     private const uint WmDisplayChange = 0x007E;
+    private const uint WmClipboardUpdate = 0x031D;
     private const uint WmDpiChanged = 0x02E0;
     private const uint WmSettingChange = 0x001A;
     private const uint WmPowerBroadcast = 0x0218;
@@ -36,6 +37,7 @@ public sealed unsafe class NativeIslandWindowController : IDisposable
     private SUBCLASSPROC? _subclassDelegate;
     private GCHandle _selfHandle;
     private bool _hotKeyRegistered;
+    private bool _clipboardListening;
     private bool _disposed;
 
     public NativeIslandWindowController(nint hwnd)
@@ -53,6 +55,7 @@ public sealed unsafe class NativeIslandWindowController : IDisposable
 
     public event EventHandler? EnvironmentChanged;
     public event EventHandler? ToggleHotKeyPressed;
+    public event EventHandler? ClipboardUpdated;
 
     public void ConfigureTransparentOverlayStyles()
     {
@@ -167,6 +170,31 @@ public sealed unsafe class NativeIslandWindowController : IDisposable
         return _hotKeyRegistered;
     }
 
+    public bool SetClipboardMonitoring(bool enable)
+    {
+        if (!OperatingSystem.IsWindows() || _disposed)
+        {
+            return false;
+        }
+
+        if (enable == _clipboardListening)
+        {
+            return _clipboardListening;
+        }
+
+        if (enable)
+        {
+            _clipboardListening = PInvoke.AddClipboardFormatListener(_hwnd);
+        }
+        else
+        {
+            PInvoke.RemoveClipboardFormatListener(_hwnd);
+            _clipboardListening = false;
+        }
+
+        return _clipboardListening;
+    }
+
     public static bool TryGetCursorPosition(out int x, out int y)
     {
         if (OperatingSystem.IsWindows() && PInvoke.GetCursorPos(out System.Drawing.Point pt))
@@ -232,6 +260,12 @@ public sealed unsafe class NativeIslandWindowController : IDisposable
         _disposed = true;
         if (OperatingSystem.IsWindows())
         {
+            if (_clipboardListening)
+            {
+                PInvoke.RemoveClipboardFormatListener(_hwnd);
+                _clipboardListening = false;
+            }
+
             if (_hotKeyRegistered)
             {
                 PInvoke.UnregisterHotKey(_hwnd, ToggleHotKeyId);
@@ -383,6 +417,12 @@ public sealed unsafe class NativeIslandWindowController : IDisposable
             if (uMsg == WmHotKey && wParam.Value == (nuint)ToggleHotKeyId)
             {
                 controller.ToggleHotKeyPressed?.Invoke(controller, EventArgs.Empty);
+                return new LRESULT(0);
+            }
+
+            if (uMsg == WmClipboardUpdate)
+            {
+                controller.ClipboardUpdated?.Invoke(controller, EventArgs.Empty);
                 return new LRESULT(0);
             }
 

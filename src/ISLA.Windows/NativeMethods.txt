@@ -63,3 +63,6 @@ IsWindow
 PostMessage
 RegisterWindowMessage
 GetDpiForWindow
+AddClipboardFormatListener
+RemoveClipboardFormatListener
+GetWindowThreadProcessId
