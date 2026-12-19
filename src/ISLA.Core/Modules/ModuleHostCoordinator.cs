@@ -14,12 +14,16 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
     private readonly IModuleSettingsStore _settingsStore;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<ModuleHostCoordinator> _logger;
-    private readonly SemaphoreSlim _gate = new(1, 1);
-    private bool _disposed;
+
+    // _lifecycleGate serializes async module lifecycle operations; _stateSync only guards quick in-memory state updates
+    // (never held across module callbacks or event raises) so re-entrant PublishState/Modules calls never deadlock.
+    private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
+    private readonly object _stateSync = new();
 
     private readonly Dictionary<string, ManagedModuleEntry> _entries = new(StringComparer.OrdinalIgnoreCase);
     private string? _activeModuleId;
     private ModulePresentationSnapshot? _activeSnapshot;
+    private bool _disposed;
 
     public ModuleHostCoordinator(
         IEnumerable<IIslaModule> modules,
@@ -51,25 +55,38 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
         }
 
         _disposed = true;
-        _gate.Dispose();
+        _lifecycleGate.Dispose();
     }
 
-    public string? ActiveModuleId => _activeModuleId;
+    public string? ActiveModuleId
+    {
+        get
+        {
+            lock (_stateSync)
+            {
+                return _activeModuleId;
+            }
+        }
+    }
 
-    public ModulePresentationSnapshot? ActiveSnapshot => _activeSnapshot;
+    public ModulePresentationSnapshot? ActiveSnapshot
+    {
+        get
+        {
+            lock (_stateSync)
+            {
+                return _activeSnapshot;
+            }
+        }
+    }
 
     public IReadOnlyList<ModuleRuntimeInfo> Modules
     {
         get
         {
-            _gate.Wait();
-            try
+            lock (_stateSync)
             {
                 return BuildRuntimeInfoListLocked();
-            }
-            finally
-            {
-                _gate.Release();
             }
         }
     }
@@ -85,84 +102,119 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
             r => r.ModuleId,
             StringComparer.OrdinalIgnoreCase);
 
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _lifecycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            _entries.Clear();
-            foreach (IIslaModule module in _discoveredModules)
+            List<ModuleDescriptor> registeredDescriptors = [];
+            List<ManagedModuleEntry> ordered;
+
+            lock (_stateSync)
             {
-                ModuleDescriptor desc = module.Descriptor;
-                if (_entries.ContainsKey(desc.Id))
+                _entries.Clear();
+                foreach (IIslaModule module in _discoveredModules)
                 {
-                    LogDuplicateModuleSkipped(_logger, desc.Id);
-                    continue;
+                    ModuleDescriptor desc = module.Descriptor;
+                    if (_entries.ContainsKey(desc.Id))
+                    {
+                        LogDuplicateModuleSkipped(_logger, desc.Id);
+                        continue;
+                    }
+
+                    ModuleSettingsRecord settings = persistedMap.TryGetValue(desc.Id, out ModuleSettingsRecord? stored)
+                        ? stored
+                        : new ModuleSettingsRecord(desc.Id, desc.EnabledByDefault, desc.DefaultOrder);
+
+                    ModuleContext context = new(
+                        desc.Id,
+                        _eventBus,
+                        _settingsStore,
+                        _loggerFactory.CreateLogger($"ISLA.Module.{desc.Id}"),
+                        snapshot => HandleModulePublishedState(desc.Id, snapshot));
+
+                    ManagedModuleEntry entry = new(module, context, settings)
+                    {
+                        Snapshot = ModulePresentationSnapshot.CreateLoading(desc.Id, desc.DisplayName, "Initializing module..."),
+                    };
+                    _entries[desc.Id] = entry;
+                    registeredDescriptors.Add(desc);
                 }
 
-                ModuleSettingsRecord settings = persistedMap.TryGetValue(desc.Id, out ModuleSettingsRecord? stored)
-                    ? stored
-                    : new ModuleSettingsRecord(desc.Id, desc.EnabledByDefault, desc.DefaultOrder);
+                ordered = GetOrderedEntriesLocked();
+            }
 
-                ModuleContext context = new(
-                    desc.Id,
-                    _eventBus,
-                    _settingsStore,
-                    _loggerFactory.CreateLogger($"ISLA.Module.{desc.Id}"),
-                    snapshot => HandleModulePublishedState(desc.Id, snapshot));
-
-                ManagedModuleEntry entry = new(module, context, settings)
-                {
-                    Snapshot = ModulePresentationSnapshot.CreateLoading(desc.Id, desc.DisplayName, "Initializing module..."),
-                };
-                _entries[desc.Id] = entry;
+            foreach (ModuleDescriptor desc in registeredDescriptors)
+            {
                 await _eventBus.PublishAsync(new ModuleRegisteredEvent(desc), cancellationToken).ConfigureAwait(false);
             }
 
-            List<ManagedModuleEntry> ordered = GetOrderedEntriesLocked();
             foreach (ManagedModuleEntry entry in ordered)
             {
-                if (!entry.Settings.IsEnabled)
+                bool enabled;
+                lock (_stateSync)
                 {
-                    entry.ActivationState = ModuleActivationState.Deactivated;
-                    entry.Snapshot = ModulePresentationSnapshot.CreateUnavailable(
-                        entry.Descriptor.Id,
-                        entry.Descriptor.DisplayName,
-                        "Disabled in ISLA settings.",
-                        "Enable this module in Settings > Modules.");
-                    continue;
+                    enabled = entry.Settings.IsEnabled;
+                    if (!enabled)
+                    {
+                        entry.ActivationState = ModuleActivationState.Deactivated;
+                        entry.Snapshot = ModulePresentationSnapshot.CreateUnavailable(
+                            entry.Descriptor.Id,
+                            entry.Descriptor.DisplayName,
+                            "Disabled in ISLA settings.",
+                            "Enable this module in Settings > Modules.");
+                    }
                 }
 
-                await InitializeAndActivateEntryLocked(entry, cancellationToken).ConfigureAwait(false);
+                if (enabled)
+                {
+                    await InitializeAndActivateEntryAsync(entry, cancellationToken).ConfigureAwait(false);
+                }
             }
 
-            SelectFallbackActiveModuleLocked();
-            PublishActiveChangeLocked(out ModulePresentationSnapshot? nextActive);
-            NotifyAfterLock(nextActive);
+            ModulePresentationSnapshot? nextActive;
+            lock (_stateSync)
+            {
+                SelectFallbackActiveModuleLocked();
+                PublishActiveChangeLocked(out nextActive);
+            }
+
+            if (nextActive is not null)
+            {
+                ActiveSnapshotChanged?.Invoke(this, nextActive);
+            }
+
+            ModulesUpdated?.Invoke(this, EventArgs.Empty);
         }
         finally
         {
-            _gate.Release();
+            _lifecycleGate.Release();
         }
     }
 
     public async Task ShutdownAsync(CancellationToken cancellationToken)
     {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _lifecycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            foreach (ManagedModuleEntry entry in _entries.Values)
+            List<ManagedModuleEntry> activeEntries;
+            lock (_stateSync)
             {
-                if (entry.ActivationState == ModuleActivationState.Active)
-                {
-                    await SafeDeactivateEntryLocked(entry, cancellationToken).ConfigureAwait(false);
-                }
+                activeEntries = [.. _entries.Values.Where(e => e.ActivationState == ModuleActivationState.Active)];
             }
 
-            _activeModuleId = null;
-            _activeSnapshot = null;
+            foreach (ManagedModuleEntry entry in activeEntries)
+            {
+                await SafeDeactivateEntryAsync(entry, cancellationToken).ConfigureAwait(false);
+            }
+
+            lock (_stateSync)
+            {
+                _activeModuleId = null;
+                _activeSnapshot = null;
+            }
         }
         finally
         {
-            _gate.Release();
+            _lifecycleGate.Release();
         }
 
         ActiveSnapshotChanged?.Invoke(this, null);
@@ -174,32 +226,45 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
         ArgumentException.ThrowIfNullOrWhiteSpace(moduleId);
 
         ModulePresentationSnapshot? activeChangedTo = null;
+        string? newActiveId;
         bool raisedActive = false;
 
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _lifecycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (!_entries.TryGetValue(moduleId, out ManagedModuleEntry? entry))
+            ManagedModuleEntry entry;
+            bool shouldActivate;
+            lock (_stateSync)
             {
-                throw new KeyNotFoundException($"Module '{moduleId}' is not registered.");
+                if (!_entries.TryGetValue(moduleId, out ManagedModuleEntry? found))
+                {
+                    throw new KeyNotFoundException($"Module '{moduleId}' is not registered.");
+                }
+
+                entry = found;
+                shouldActivate = entry.Settings.IsEnabled && entry.ActivationState == ModuleActivationState.Deactivated;
             }
 
-            if (entry.Settings.IsEnabled && entry.ActivationState == ModuleActivationState.Deactivated)
+            if (shouldActivate)
             {
-                await InitializeAndActivateEntryLocked(entry, cancellationToken).ConfigureAwait(false);
+                await InitializeAndActivateEntryAsync(entry, cancellationToken).ConfigureAwait(false);
             }
 
-            _activeModuleId = entry.Descriptor.Id;
-            raisedActive = PublishActiveChangeLocked(out activeChangedTo);
+            lock (_stateSync)
+            {
+                _activeModuleId = entry.Descriptor.Id;
+                newActiveId = _activeModuleId;
+                raisedActive = PublishActiveChangeLocked(out activeChangedTo);
+            }
         }
         finally
         {
-            _gate.Release();
+            _lifecycleGate.Release();
         }
 
         if (raisedActive)
         {
-            await _eventBus.PublishAsync(new ActiveModuleChangedEvent(_activeModuleId, activeChangedTo), cancellationToken).ConfigureAwait(false);
+            await _eventBus.PublishAsync(new ActiveModuleChangedEvent(newActiveId, activeChangedTo), cancellationToken).ConfigureAwait(false);
             ActiveSnapshotChanged?.Invoke(this, activeChangedTo);
         }
 
@@ -211,57 +276,73 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
         ArgumentException.ThrowIfNullOrWhiteSpace(moduleId);
 
         ModuleSettingsRecord updatedSettings;
-        ModulePresentationSnapshot? nextActive = null;
-        bool raisedActive = false;
+        ManagedModuleEntry entry;
+        ModulePresentationSnapshot? nextActive;
+        string? nextActiveId;
+        bool raisedActive;
 
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _lifecycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (!_entries.TryGetValue(moduleId, out ManagedModuleEntry? entry))
+            lock (_stateSync)
             {
-                throw new KeyNotFoundException($"Module '{moduleId}' is not registered.");
-            }
+                if (!_entries.TryGetValue(moduleId, out ManagedModuleEntry? found))
+                {
+                    throw new KeyNotFoundException($"Module '{moduleId}' is not registered.");
+                }
 
-            if (entry.Settings.IsEnabled == enabled)
-            {
-                return;
-            }
+                entry = found;
+                if (entry.Settings.IsEnabled == enabled)
+                {
+                    return;
+                }
 
-            updatedSettings = entry.Settings with { IsEnabled = enabled };
-            entry.Settings = updatedSettings;
+                updatedSettings = entry.Settings with { IsEnabled = enabled };
+                entry.Settings = updatedSettings;
+            }
 
             if (enabled)
             {
-                await InitializeAndActivateEntryLocked(entry, cancellationToken).ConfigureAwait(false);
-                _activeModuleId ??= entry.Descriptor.Id;
+                await InitializeAndActivateEntryAsync(entry, cancellationToken).ConfigureAwait(false);
+                lock (_stateSync)
+                {
+                    _activeModuleId ??= entry.Descriptor.Id;
+                }
             }
             else
             {
-                await SafeDeactivateEntryLocked(entry, cancellationToken).ConfigureAwait(false);
-                entry.Snapshot = ModulePresentationSnapshot.CreateUnavailable(
-                    entry.Descriptor.Id,
-                    entry.Descriptor.DisplayName,
-                    "Disabled in ISLA settings.",
-                    "Enable this module in Settings > Modules.");
-
-                if (string.Equals(_activeModuleId, entry.Descriptor.Id, StringComparison.OrdinalIgnoreCase))
+                await SafeDeactivateEntryAsync(entry, cancellationToken).ConfigureAwait(false);
+                lock (_stateSync)
                 {
-                    SelectFallbackActiveModuleLocked();
+                    entry.Snapshot = ModulePresentationSnapshot.CreateUnavailable(
+                        entry.Descriptor.Id,
+                        entry.Descriptor.DisplayName,
+                        "Disabled in ISLA settings.",
+                        "Enable this module in Settings > Modules.");
+
+                    if (string.Equals(_activeModuleId, entry.Descriptor.Id, StringComparison.OrdinalIgnoreCase))
+                    {
+                        SelectFallbackActiveModuleLocked();
+                    }
                 }
             }
 
-            raisedActive = PublishActiveChangeLocked(out nextActive);
+            lock (_stateSync)
+            {
+                nextActiveId = _activeModuleId;
+                raisedActive = PublishActiveChangeLocked(out nextActive);
+            }
         }
         finally
         {
-            _gate.Release();
+            _lifecycleGate.Release();
         }
 
         await _settingsStore.SaveAsync(updatedSettings, cancellationToken).ConfigureAwait(false);
 
         if (raisedActive)
         {
-            await _eventBus.PublishAsync(new ActiveModuleChangedEvent(_activeModuleId, nextActive), cancellationToken).ConfigureAwait(false);
+            await _eventBus.PublishAsync(new ActiveModuleChangedEvent(nextActiveId, nextActive), cancellationToken).ConfigureAwait(false);
             ActiveSnapshotChanged?.Invoke(this, nextActive);
         }
 
@@ -273,61 +354,71 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
         ArgumentException.ThrowIfNullOrWhiteSpace(moduleId);
         ArgumentException.ThrowIfNullOrWhiteSpace(actionId);
 
-        ManagedModuleEntry? entry;
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+        ManagedModuleEntry entry;
+        ModuleActivationState state;
+        lock (_stateSync)
         {
-            if (!_entries.TryGetValue(moduleId, out entry))
+            if (!_entries.TryGetValue(moduleId, out ManagedModuleEntry? found))
             {
                 throw new KeyNotFoundException($"Module '{moduleId}' is not registered.");
             }
-        }
-        finally
-        {
-            _gate.Release();
+
+            entry = found;
+            state = entry.ActivationState;
         }
 
-        if (entry.ActivationState == ModuleActivationState.Faulted &&
+        if (state == ModuleActivationState.Faulted &&
             string.Equals(actionId, "retry", StringComparison.OrdinalIgnoreCase))
         {
             await RetryModuleAsync(moduleId, cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        if (entry.ActivationState != ModuleActivationState.Active)
+        if (state != ModuleActivationState.Active)
         {
             return;
         }
 
-        ModulePresentationSnapshot? nextActive = null;
-        bool activeUpdated = false;
+        ModulePresentationSnapshot? nextActive;
+        bool activeUpdated;
 
+        await _lifecycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await entry.Module.HandleActionAsync(actionId, cancellationToken).ConfigureAwait(false);
-            ModulePresentationSnapshot latest = entry.Module.GetSnapshot();
+            lock (_stateSync)
+            {
+                if (entry.ActivationState != ModuleActivationState.Active)
+                {
+                    return;
+                }
+            }
 
-            await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                entry.Snapshot = latest;
-                entry.ConsecutiveFailures = 0;
-                entry.LastError = null;
-                activeUpdated = PublishActiveChangeLocked(out nextActive);
+                await entry.Module.HandleActionAsync(actionId, cancellationToken).ConfigureAwait(false);
+                ModulePresentationSnapshot latest = entry.Module.GetSnapshot();
+
+                lock (_stateSync)
+                {
+                    entry.Snapshot = latest;
+                    entry.ConsecutiveFailures = 0;
+                    entry.LastError = null;
+                    activeUpdated = PublishActiveChangeLocked(out nextActive);
+                }
             }
-            finally
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                _gate.Release();
+                throw;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                await RecordModuleFaultAsync(entry, "HandleAction", ex, cancellationToken).ConfigureAwait(false);
+                return;
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        finally
         {
-            throw;
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            await RecordModuleFaultAsync(entry, "HandleAction", ex, cancellationToken).ConfigureAwait(false);
-            return;
+            _lifecycleGate.Release();
         }
 
         if (activeUpdated)
@@ -342,29 +433,38 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(moduleId);
 
-        ModulePresentationSnapshot? nextActive = null;
-        bool activeUpdated = false;
+        ModulePresentationSnapshot? nextActive;
+        bool activeUpdated;
 
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _lifecycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (!_entries.TryGetValue(moduleId, out ManagedModuleEntry? entry))
+            ManagedModuleEntry entry;
+            lock (_stateSync)
             {
-                throw new KeyNotFoundException($"Module '{moduleId}' is not registered.");
+                if (!_entries.TryGetValue(moduleId, out ManagedModuleEntry? found))
+                {
+                    throw new KeyNotFoundException($"Module '{moduleId}' is not registered.");
+                }
+
+                entry = found;
+                if (!entry.Settings.IsEnabled)
+                {
+                    return;
+                }
             }
 
-            if (!entry.Settings.IsEnabled)
-            {
-                return;
-            }
+            await SafeDeactivateEntryAsync(entry, cancellationToken).ConfigureAwait(false);
+            await InitializeAndActivateEntryAsync(entry, cancellationToken, forceReinitialize: true).ConfigureAwait(false);
 
-            await SafeDeactivateEntryLocked(entry, cancellationToken).ConfigureAwait(false);
-            await InitializeAndActivateEntryLocked(entry, cancellationToken, forceReinitialize: true).ConfigureAwait(false);
-            activeUpdated = PublishActiveChangeLocked(out nextActive);
+            lock (_stateSync)
+            {
+                activeUpdated = PublishActiveChangeLocked(out nextActive);
+            }
         }
         finally
         {
-            _gate.Release();
+            _lifecycleGate.Release();
         }
 
         if (activeUpdated)
@@ -375,18 +475,30 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
         ModulesUpdated?.Invoke(this, EventArgs.Empty);
     }
 
-    private async Task InitializeAndActivateEntryLocked(
+    private async Task InitializeAndActivateEntryAsync(
         ManagedModuleEntry entry,
         CancellationToken cancellationToken,
         bool forceReinitialize = false)
     {
-        if (!entry.IsInitialized || forceReinitialize)
+        bool shouldInit;
+        lock (_stateSync)
         {
-            entry.ActivationState = ModuleActivationState.Initializing;
+            shouldInit = !entry.IsInitialized || forceReinitialize;
+            if (shouldInit)
+            {
+                entry.ActivationState = ModuleActivationState.Initializing;
+            }
+        }
+
+        if (shouldInit)
+        {
             try
             {
                 await entry.Module.InitializeAsync(entry.Context, cancellationToken).ConfigureAwait(false);
-                entry.IsInitialized = true;
+                lock (_stateSync)
+                {
+                    entry.IsInitialized = true;
+                }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -394,7 +506,11 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                MarkEntryFaultedLocked(entry, "Initialize", ex);
+                lock (_stateSync)
+                {
+                    MarkEntryFaultedLocked(entry, "Initialize", ex);
+                }
+
                 await SafePublishFaultAsync(entry.Descriptor.Id, "Initialize", ex.Message, cancellationToken).ConfigureAwait(false);
                 return;
             }
@@ -403,10 +519,15 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
         try
         {
             await entry.Module.ActivateAsync(cancellationToken).ConfigureAwait(false);
-            entry.ActivationState = ModuleActivationState.Active;
-            entry.ConsecutiveFailures = 0;
-            entry.LastError = null;
-            entry.Snapshot = entry.Module.GetSnapshot();
+            ModulePresentationSnapshot snapshot = entry.Module.GetSnapshot();
+            lock (_stateSync)
+            {
+                entry.ActivationState = ModuleActivationState.Active;
+                entry.ConsecutiveFailures = 0;
+                entry.LastError = null;
+                entry.Snapshot = snapshot;
+            }
+
             await _eventBus.PublishAsync(new ModuleActivatedEvent(entry.Descriptor.Id), cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -415,12 +536,16 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            MarkEntryFaultedLocked(entry, "Activate", ex);
+            lock (_stateSync)
+            {
+                MarkEntryFaultedLocked(entry, "Activate", ex);
+            }
+
             await SafePublishFaultAsync(entry.Descriptor.Id, "Activate", ex.Message, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private async Task SafeDeactivateEntryLocked(ManagedModuleEntry entry, CancellationToken cancellationToken)
+    private async Task SafeDeactivateEntryAsync(ManagedModuleEntry entry, CancellationToken cancellationToken)
     {
         try
         {
@@ -435,7 +560,11 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
             LogModuleException(_logger, entry.Descriptor.Id, "Deactivate", ex);
         }
 
-        entry.ActivationState = ModuleActivationState.Deactivated;
+        lock (_stateSync)
+        {
+            entry.ActivationState = ModuleActivationState.Deactivated;
+        }
+
         await _eventBus.PublishAsync(new ModuleDeactivatedEvent(entry.Descriptor.Id), cancellationToken).ConfigureAwait(false);
     }
 
@@ -448,15 +577,10 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
         ModulePresentationSnapshot? nextActive;
         bool activeUpdated;
 
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+        lock (_stateSync)
         {
             MarkEntryFaultedLocked(entry, stage, ex);
             activeUpdated = PublishActiveChangeLocked(out nextActive);
-        }
-        finally
-        {
-            _gate.Release();
         }
 
         await SafePublishFaultAsync(entry.Descriptor.Id, stage, ex.Message, cancellationToken).ConfigureAwait(false);
@@ -485,29 +609,22 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
         LogModuleException(_logger, entry.Descriptor.Id, stage, ex);
     }
 
-    private async Task SafePublishFaultAsync(string moduleId, string stage, string errorMessage, CancellationToken cancellationToken)
-    {
-        await _eventBus.PublishAsync(new ModuleFaultedEvent(moduleId, stage, errorMessage), cancellationToken).ConfigureAwait(false);
-    }
+    private Task SafePublishFaultAsync(string moduleId, string stage, string errorMessage, CancellationToken cancellationToken) =>
+        _eventBus.PublishAsync(new ModuleFaultedEvent(moduleId, stage, errorMessage), cancellationToken);
 
     private void HandleModulePublishedState(string moduleId, ModulePresentationSnapshot snapshot)
     {
         ModulePresentationSnapshot? nextActive = null;
         bool activeUpdated = false;
 
-        _gate.Wait();
-        try
+        lock (_stateSync)
         {
             if (_entries.TryGetValue(moduleId, out ManagedModuleEntry? entry) &&
-                entry.ActivationState == ModuleActivationState.Active)
+                entry.ActivationState is ModuleActivationState.Active or ModuleActivationState.Initializing)
             {
                 entry.Snapshot = snapshot;
                 activeUpdated = PublishActiveChangeLocked(out nextActive);
             }
-        }
-        finally
-        {
-            _gate.Release();
         }
 
         _ = _eventBus.PublishAsync(new ModuleStateChangedEvent(snapshot));
@@ -546,16 +663,6 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
 
         _activeSnapshot = nextActive;
         return true;
-    }
-
-    private void NotifyAfterLock(ModulePresentationSnapshot? nextActive)
-    {
-        if (nextActive is not null)
-        {
-            ActiveSnapshotChanged?.Invoke(this, nextActive);
-        }
-
-        ModulesUpdated?.Invoke(this, EventArgs.Empty);
     }
 
     private List<ManagedModuleEntry> GetOrderedEntriesLocked() =>
