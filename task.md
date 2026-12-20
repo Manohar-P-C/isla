@@ -129,16 +129,16 @@ acceptance checklist.
 
 ## Milestone 6 --- Widgets and notifications
 
--   [ ] Clock and world clock.
--   [ ] Calendar integration.
--   [ ] Reminders and to-do.
--   [ ] Timer and stopwatch.
--   [ ] Weather provider and failure handling.
--   [ ] Supported battery/device indicators.
--   [ ] Windows notification integration.
--   [ ] Notification history and quiet hours.
--   [ ] Per-widget and per-app settings.
--   [ ] Persistence and time-zone/DST tests.
+-   [x] Clock and world clock.
+-   [x] Calendar integration.
+-   [x] Reminders and to-do.
+-   [x] Timer and stopwatch.
+-   [x] Weather provider and failure handling.
+-   [x] Supported battery/device indicators.
+-   [x] Windows notification integration.
+-   [x] Notification history and quiet hours.
+-   [x] Per-widget and per-app settings.
+-   [x] Persistence and time-zone/DST tests.
 
 ## Milestone 7 --- System and performance integrations
 
