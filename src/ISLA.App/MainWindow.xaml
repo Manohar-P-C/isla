@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="ISLA">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <Grid Padding="24" RowSpacing="16" MaxWidth="680">
+        <Grid Padding="24" RowSpacing="16" MaxWidth="740">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -348,24 +348,44 @@
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Style="{StaticResource CaptionTextBlockStyle}"
                         TextWrapping="Wrap" />
-                    <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Grid ColumnSpacing="10" RowSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <Button
                             x:Name="ExportDiagnosticsButton"
+                            Grid.Row="0"
+                            Grid.Column="0"
+                            HorizontalAlignment="Stretch"
                             Click="OnExportDiagnosticsClick"
                             Content="Export Diagnostics (.zip)" />
                         <Button
                             x:Name="OpenLogsButton"
+                            Grid.Row="0"
+                            Grid.Column="1"
+                            HorizontalAlignment="Stretch"
                             Click="OnOpenLogsClick"
                             Content="Open Logs Folder" />
                         <Button
                             x:Name="ResetSettingsButton"
+                            Grid.Row="1"
+                            Grid.Column="0"
+                            HorizontalAlignment="Stretch"
                             Click="OnResetSettingsClick"
                             Content="Reset Settings" />
                         <Button
                             x:Name="ExitIslaButton"
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            HorizontalAlignment="Stretch"
                             Click="OnExitIslaClick"
                             Content="Exit ISLA" />
-                    </StackPanel>
+                    </Grid>
                     <TextBlock
                         x:Name="DiagnosticsStatusText"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"

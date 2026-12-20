@@ -125,9 +125,9 @@ public sealed partial class MainWindow : Window, IDisposable
         SystemBackdrop = new MicaBackdrop();
 
         DisplayMonitorInfo? primary = _monitorService.GetTargetMonitor(null);
-        int maxWidth = primary is not null ? Math.Max(680, primary.WorkArea.Width - 40) : 780;
-        int maxHeight = primary is not null ? Math.Max(520, primary.WorkArea.Height - 40) : 820;
-        AppWindow.Resize(new SizeInt32(Math.Min(780, maxWidth), Math.Min(820, maxHeight)));
+        int maxWidth = primary is not null ? Math.Max(720, primary.WorkArea.Width - 40) : 880;
+        int maxHeight = primary is not null ? Math.Max(560, primary.WorkArea.Height - 40) : 860;
+        AppWindow.Resize(new SizeInt32(Math.Min(880, maxWidth), Math.Min(860, maxHeight)));
 
         string iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "isla.ico");
         if (File.Exists(iconPath))
@@ -548,15 +548,18 @@ public sealed partial class MainWindow : Window, IDisposable
         row1.Children.Add(BuildModulePolicyButton(moduleId, widgets.Visibility.Clock ? "Clock: On" : "Clock: Off", "toggle-widget:clock"));
         row1.Children.Add(BuildModulePolicyButton(moduleId, widgets.Visibility.Timer ? "Timer: On" : "Timer: Off", "toggle-widget:timer"));
         row1.Children.Add(BuildModulePolicyButton(moduleId, widgets.Visibility.Calendar ? "Calendar: On" : "Calendar: Off", "toggle-widget:calendar"));
-        row1.Children.Add(BuildModulePolicyButton(moduleId, widgets.Visibility.Reminders ? "Reminders: On" : "Reminders: Off", "toggle-widget:reminders"));
         body.Children.Add(row1);
 
         StackPanel row2 = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+        row2.Children.Add(BuildModulePolicyButton(moduleId, widgets.Visibility.Reminders ? "Reminders: On" : "Reminders: Off", "toggle-widget:reminders"));
         row2.Children.Add(BuildModulePolicyButton(moduleId, widgets.Visibility.Todo ? "To-Do: On" : "To-Do: Off", "toggle-widget:todo"));
         row2.Children.Add(BuildModulePolicyButton(moduleId, widgets.Visibility.Weather ? "Weather: On" : "Weather: Off", "toggle-widget:weather"));
-        row2.Children.Add(BuildModulePolicyButton(moduleId, widgets.Visibility.Power ? "Power: On" : "Power: Off", "toggle-widget:power"));
-        row2.Children.Add(BuildModulePolicyButton(moduleId, widgets.Use24HourClock ? "24h Clock" : "12h Clock", "toggle-24h"));
         body.Children.Add(row2);
+
+        StackPanel row3 = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+        row3.Children.Add(BuildModulePolicyButton(moduleId, widgets.Visibility.Power ? "Power: On" : "Power: Off", "toggle-widget:power"));
+        row3.Children.Add(BuildModulePolicyButton(moduleId, widgets.Use24HourClock ? "24h Clock" : "12h Clock", "toggle-24h"));
+        body.Children.Add(row3);
 
         return WrapSettingsSubCard(body);
     }
