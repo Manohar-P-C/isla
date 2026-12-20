@@ -2,12 +2,14 @@ using ISLA.Core.Modules;
 using ISLA.Modules.Clipboard;
 using ISLA.Modules.FileShelf;
 using ISLA.Modules.Media;
+using ISLA.Modules.Notifications;
+using ISLA.Modules.Widgets;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ISLA.Modules;
 
 /// <summary>
-/// Registers ISLA everyday modules (Media, Clipboard, File Shelf) and their platform backends into DI.
+/// Registers ISLA everyday, widget, and notification modules and their platform backends into DI.
 /// </summary>
 public static class ModulesServiceCollectionExtensions
 {
@@ -21,10 +23,14 @@ public static class ModulesServiceCollectionExtensions
         services.AddSingleton<IClipboardBackend>(_ => new WindowsClipboardBackend(uiSynchronizationContext));
         services.AddSingleton<IFileTransferService, FileTransferService>();
         services.AddSingleton<IFileShellLauncher, WindowsFileShellLauncher>();
+        services.AddSingleton<ICalendarBackend, WindowsCalendarBackend>();
+        services.AddSingleton<IWeatherProvider, OpenMeteoWeatherProvider>();
 
         services.AddSingleton<IIslaModule, MediaModule>();
         services.AddSingleton<IIslaModule, ClipboardModule>();
         services.AddSingleton<IIslaModule, FileShelfModule>();
+        services.AddSingleton<IIslaModule, WidgetsModule>();
+        services.AddSingleton<IIslaModule, NotificationsModule>();
         return services;
     }
 }
