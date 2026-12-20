@@ -327,6 +327,14 @@ public sealed partial class MainWindow : Window, IDisposable
                 {
                     row.Children.Add(BuildClipboardSettingsPanel(info.Descriptor.Id, clipPayload));
                 }
+                else if (info.IsEnabled && info.Snapshot.DetailModel is WidgetsViewPayload widgetsPayload)
+                {
+                    row.Children.Add(BuildWidgetsSettingsPanel(info.Descriptor.Id, widgetsPayload));
+                }
+                else if (info.IsEnabled && info.Snapshot.DetailModel is NotificationsViewPayload notificationsPayload)
+                {
+                    row.Children.Add(BuildNotificationsSettingsPanel(info.Descriptor.Id, notificationsPayload));
+                }
 
                 ModulesListPanel.Children.Add(row);
             }
@@ -425,6 +433,104 @@ public sealed partial class MainWindow : Window, IDisposable
         };
     }
 
+    private Border BuildWidgetsSettingsPanel(string moduleId, WidgetsViewPayload widgets)
+    {
+        StackPanel body = new() { Spacing = 8 };
+        TextBlock heading = new()
+        {
+            Text = "Per-Widget Visibility & Clock Format",
+            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+        };
+        body.Children.Add(heading);
+
+        StackPanel row1 = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+        row1.Children.Add(BuildModulePolicyButton(moduleId, widgets.Visibility.Clock ? "Clock: On" : "Clock: Off", "toggle-widget:clock"));
+        row1.Children.Add(BuildModulePolicyButton(moduleId, widgets.Visibility.Timer ? "Timer: On" : "Timer: Off", "toggle-widget:timer"));
+        row1.Children.Add(BuildModulePolicyButton(moduleId, widgets.Visibility.Calendar ? "Calendar: On" : "Calendar: Off", "toggle-widget:calendar"));
+        row1.Children.Add(BuildModulePolicyButton(moduleId, widgets.Visibility.Reminders ? "Reminders: On" : "Reminders: Off", "toggle-widget:reminders"));
+        body.Children.Add(row1);
+
+        StackPanel row2 = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+        row2.Children.Add(BuildModulePolicyButton(moduleId, widgets.Visibility.Todo ? "To-Do: On" : "To-Do: Off", "toggle-widget:todo"));
+        row2.Children.Add(BuildModulePolicyButton(moduleId, widgets.Visibility.Weather ? "Weather: On" : "Weather: Off", "toggle-widget:weather"));
+        row2.Children.Add(BuildModulePolicyButton(moduleId, widgets.Visibility.Power ? "Power: On" : "Power: Off", "toggle-widget:power"));
+        row2.Children.Add(BuildModulePolicyButton(moduleId, widgets.Use24HourClock ? "24h Clock" : "12h Clock", "toggle-24h"));
+        body.Children.Add(row2);
+
+        return WrapSettingsSubCard(body);
+    }
+
+    private Border BuildNotificationsSettingsPanel(string moduleId, NotificationsViewPayload notifications)
+    {
+        StackPanel body = new() { Spacing = 8 };
+
+        ToggleSwitch dndToggle = new()
+        {
+            Header = "Manual Do Not Disturb (Silence Island Alerts)",
+            IsOn = notifications.QuietHours.ManualDoNotDisturb,
+        };
+        dndToggle.Toggled += async (_, _) =>
+        {
+            if (_suppressEvents)
+            {
+                return;
+            }
+
+            try
+            {
+                await _moduleHost.InvokeModuleActionAsync(moduleId, "toggle-dnd", _lifetimeCts.Token);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                LogUiOperationFailed(_logger, ex, "toggle DND");
+            }
+        };
+        body.Children.Add(dndToggle);
+
+        QuietHoursConfig qh = notifications.QuietHours;
+        StackPanel scheduleRow = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+        scheduleRow.Children.Add(BuildModulePolicyButton(
+            moduleId,
+            qh.Enabled
+                ? string.Create(CultureInfo.InvariantCulture, $"Quiet Schedule On ({qh.StartHour:D2}:{qh.StartMinute:D2}–{qh.EndHour:D2}:{qh.EndMinute:D2})")
+                : "Enable Quiet Schedule",
+            "toggle-quiet-schedule"));
+        scheduleRow.Children.Add(BuildModulePolicyButton(moduleId, "22:00–07:00", "set-quiet-hours:true|22:00|07:00"));
+        scheduleRow.Children.Add(BuildModulePolicyButton(moduleId, "23:00–08:00", "set-quiet-hours:true|23:00|08:00"));
+        scheduleRow.Children.Add(BuildModulePolicyButton(moduleId, "Clear History", "clear-history"));
+        body.Children.Add(scheduleRow);
+
+        if (notifications.AppRules.Count > 0)
+        {
+            StackPanel appsRow = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+            foreach (NotificationAppRuleSummary rule in notifications.AppRules.Take(6))
+            {
+                appsRow.Children.Add(BuildModulePolicyButton(
+                    moduleId,
+                    rule.IsMuted ? $"{rule.DisplayName}: Muted" : $"{rule.DisplayName}: Active",
+                    $"toggle-mute-app:{rule.AppKey}"));
+            }
+
+            body.Children.Add(appsRow);
+        }
+
+        return WrapSettingsSubCard(body);
+    }
+
+    private static Border WrapSettingsSubCard(UIElement child) =>
+        new()
+        {
+            Margin = new Thickness(0, 6, 0, 2),
+            Padding = new Thickness(12, 10, 12, 10),
+            CornerRadius = new CornerRadius(8),
+            Background = (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"],
+            Child = child,
+        };
+
+    private Button BuildModulePolicyButton(string moduleId, string label, string actionId) =>
+        BuildClipboardPolicyButton(moduleId, label, actionId);
+
     private Button BuildClipboardPolicyButton(string moduleId, string label, string actionId)
     {
         Button btn = new() { Content = label };
@@ -459,6 +565,30 @@ public sealed partial class MainWindow : Window, IDisposable
                     .Append(':').Append(clip.RetentionHours)
                     .Append(':').Append(clip.MaxItems)
                     .Append(':').Append(string.Join(',', clip.ExcludedApps));
+            }
+            else if (m.Snapshot.DetailModel is WidgetsViewPayload w)
+            {
+                _ = sb.Append("|wid:")
+                    .Append(w.Visibility.Clock)
+                    .Append(':').Append(w.Visibility.Timer)
+                    .Append(':').Append(w.Visibility.Calendar)
+                    .Append(':').Append(w.Visibility.Reminders)
+                    .Append(':').Append(w.Visibility.Todo)
+                    .Append(':').Append(w.Visibility.Weather)
+                    .Append(':').Append(w.Visibility.Power)
+                    .Append(':').Append(w.Use24HourClock)
+                    .Append(':').Append(w.ShowSeconds);
+            }
+            else if (m.Snapshot.DetailModel is NotificationsViewPayload n)
+            {
+                _ = sb.Append("|not:")
+                    .Append(n.IsQuietHoursActiveNow)
+                    .Append(':').Append(n.QuietHours.Enabled)
+                    .Append(':').Append(n.QuietHours.ManualDoNotDisturb)
+                    .Append(':').Append(n.QuietHours.StartHour).Append(n.QuietHours.EndHour)
+                    .Append(':').Append(n.UnreadCount)
+                    .Append(':').Append(n.Items.Count)
+                    .Append(':').Append(string.Join(',', n.AppRules.Select(r => $"{r.AppKey}={r.IsMuted}")));
             }
 
             _ = sb.Append(';');
