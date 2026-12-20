@@ -1,0 +1,120 @@
+<UserControl
+    x:Class="ISLA.Island.Controls.GamingModuleView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:design="using:ISLA.Island.Design">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <design:IslandTokens />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Cadence & Sampling Controls -->
+        <Grid Grid.Row="0" ColumnSpacing="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Button
+                x:Name="PauseResumeButton"
+                Grid.Column="0"
+                Click="OnActionTagClick"
+                Content="Pause"
+                Style="{StaticResource IslaActionChipButtonStyle}"
+                Tag="pause" />
+            <Button
+                x:Name="SampleNowButton"
+                Grid.Column="1"
+                Click="OnActionTagClick"
+                Content="Sample"
+                Style="{StaticResource IslaActionChipButtonStyle}"
+                Tag="refresh" />
+
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4">
+                <Button x:Name="Interval1sButton" Click="OnActionTagClick" Content="1s" Style="{StaticResource IslaActionChipButtonStyle}" Tag="interval:1000" />
+                <Button x:Name="Interval2sButton" Click="OnActionTagClick" Content="2s" Style="{StaticResource IslaActionChipButtonStyle}" Tag="interval:2000" />
+                <Button x:Name="Interval5sButton" Click="OnActionTagClick" Content="5s" Style="{StaticResource IslaActionChipButtonStyle}" Tag="interval:5000" />
+            </StackPanel>
+        </Grid>
+
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="8" Padding="0,0,4,0">
+                <!-- CPU & Memory Row -->
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border x:Name="CpuCard" Grid.Column="0" Padding="10,8" BorderThickness="1" CornerRadius="10">
+                        <StackPanel Spacing="4">
+                            <TextBlock x:Name="CpuHeadingText" FontSize="11" Style="{StaticResource IslaCaptionTextStyle}" Text="CPU Utilization" />
+                            <TextBlock x:Name="CpuValueText" FontSize="18" FontWeight="SemiBold" />
+                            <ProgressBar x:Name="CpuProgressBar" Height="4" Maximum="100" Minimum="0" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="MemoryCard" Grid.Column="1" Padding="10,8" BorderThickness="1" CornerRadius="10">
+                        <StackPanel Spacing="4">
+                            <TextBlock x:Name="MemoryHeadingText" FontSize="11" Style="{StaticResource IslaCaptionTextStyle}" Text="System Memory" />
+                            <TextBlock x:Name="MemoryValueText" FontSize="18" FontWeight="SemiBold" />
+                            <TextBlock x:Name="MemoryDetailText" Style="{StaticResource IslaCaptionTextStyle}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- GPU & Thermal/Refresh Row -->
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border x:Name="GpuCard" Grid.Column="0" Padding="10,8" BorderThickness="1" CornerRadius="10">
+                        <StackPanel Spacing="2">
+                            <TextBlock x:Name="GpuNameText" FontWeight="SemiBold" Style="{StaticResource IslaCaptionTextStyle}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="GpuValueText" FontSize="17" FontWeight="SemiBold" />
+                            <TextBlock x:Name="GpuMemoryText" Style="{StaticResource IslaCaptionTextStyle}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="GpuSourceText" FontSize="10.5" Style="{StaticResource IslaCaptionTextStyle}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="ThermalCard" Grid.Column="1" Padding="10,8" BorderThickness="1" CornerRadius="10">
+                        <StackPanel Spacing="2">
+                            <TextBlock x:Name="ThermalHeadingText" FontWeight="SemiBold" Style="{StaticResource IslaCaptionTextStyle}" Text="Thermal &amp; Refresh" />
+                            <TextBlock x:Name="ThermalValueText" FontSize="17" FontWeight="SemiBold" />
+                            <TextBlock x:Name="DwmRefreshText" Style="{StaticResource IslaCaptionTextStyle}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="ThermalSourceText" FontSize="10.5" Style="{StaticResource IslaCaptionTextStyle}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Foreground Process, Footprint & Safety Boundary -->
+                <Border x:Name="BoundaryCard" Padding="10,8" BorderThickness="1" CornerRadius="10">
+                    <StackPanel Spacing="4">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="ForegroundContextText" Grid.Column="0" FontWeight="SemiBold" Style="{StaticResource IslaCaptionTextStyle}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="FootprintText" Grid.Column="1" Style="{StaticResource IslaCaptionTextStyle}" />
+                        </Grid>
+                        <TextBlock x:Name="BoundaryNoteText" FontSize="10.5" Style="{StaticResource IslaCaptionTextStyle}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

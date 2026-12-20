@@ -561,6 +561,7 @@ public sealed partial class IslandWindow : Window, IDisposable
         }
 
         Style chipStyle = (Style)RootCanvas.Resources["IslaActionChipButtonStyle"];
+        Button? selectedTabButton = null;
         foreach (ModuleRuntimeInfo info in modules)
         {
             bool isSelected = string.Equals(info.Descriptor.Id, _moduleHost.ActiveModuleId, StringComparison.OrdinalIgnoreCase);
@@ -575,9 +576,23 @@ public sealed partial class IslandWindow : Window, IDisposable
             IslandThemeResources.ApplyControlButtonTheme(tabButton, _activePalette, isPrimary: isSelected);
             tabButton.Click += OnModuleTabClick;
             ModuleTabsPanel.Children.Add(tabButton);
+            if (isSelected)
+            {
+                selectedTabButton = tabButton;
+            }
         }
 
         ModuleTabsScroll.Visibility = Visibility.Visible;
+        if (selectedTabButton is not null)
+        {
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!_disposed)
+                {
+                    selectedTabButton.StartBringIntoView();
+                }
+            });
+        }
     }
 
     private void UpdateStatusDecorations(IslandStateSnapshot snapshot)
@@ -812,14 +827,22 @@ public sealed partial class IslandWindow : Window, IDisposable
             _nativeController.EnsureTopMostIfNeeded();
         }
 
-        if (_settings.FullscreenBehavior != FullscreenBehavior.KeepVisible)
+        bool shouldInspectForeground =
+            _settings.FullscreenBehavior != FullscreenBehavior.KeepVisible ||
+            _settings.OverlayAppRules.Count > 0 ||
+            string.Equals(_moduleHost?.ActiveModuleId, "isla.gaming", StringComparison.OrdinalIgnoreCase);
+
+        if (shouldInspectForeground)
         {
             ForegroundWindowAssessment assessment = _fullscreenDetector.EvaluateCurrentState(_hwnd);
-            _stateController.UpdateFullscreenState(assessment.IsFullscreenAppActive);
+            _stateController.UpdateForegroundContext(
+                assessment.IsFullscreenAppActive,
+                assessment.ForegroundProcessName,
+                assessment.IsProtectedProcess);
         }
         else
         {
-            _stateController.UpdateFullscreenState(false);
+            _stateController.UpdateForegroundContext(false, null, false);
         }
 
         if (_settings.AutoHideWhenIdle && NativeIslandWindowController.TryGetCursorPosition(out int cx, out int cy))

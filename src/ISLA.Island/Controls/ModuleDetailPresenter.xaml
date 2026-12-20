@@ -27,5 +27,13 @@
             x:Name="NotificationsView"
             ActionInvoked="OnChildActionInvoked"
             Visibility="Collapsed" />
+        <controls:SystemControlsModuleView
+            x:Name="SystemControlsView"
+            ActionInvoked="OnChildActionInvoked"
+            Visibility="Collapsed" />
+        <controls:GamingModuleView
+            x:Name="GamingView"
+            ActionInvoked="OnChildActionInvoked"
+            Visibility="Collapsed" />
     </Grid>
 </UserControl>

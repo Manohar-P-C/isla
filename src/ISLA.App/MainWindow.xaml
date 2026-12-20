@@ -129,6 +129,40 @@
                         x:Name="ReducedMotionToggle"
                         Header="Reduced motion animations"
                         Toggled="OnShellToggleChanged" />
+
+                    <StackPanel Spacing="8" Margin="0,4,0,0">
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Per-App Overlay Suppression Rules" />
+                        <TextBlock
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="Override fullscreen island behavior by process name (without .exe, e.g. valorant or obs64). Protected anti-cheat processes remain non-injected."
+                            TextWrapping="Wrap" />
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="160" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox
+                                x:Name="OverlayRuleProcessBox"
+                                Grid.Column="0"
+                                PlaceholderText="Process stem (e.g. valorant)" />
+                            <ComboBox
+                                x:Name="OverlayRuleBehaviorCombo"
+                                Grid.Column="1"
+                                HorizontalAlignment="Stretch"
+                                SelectedIndex="0">
+                                <ComboBoxItem Content="Hide in App" Tag="Hide" />
+                                <ComboBoxItem Content="Keep Compact" Tag="KeepCompact" />
+                                <ComboBoxItem Content="Keep Visible" Tag="KeepVisible" />
+                            </ComboBox>
+                            <Button
+                                Grid.Column="2"
+                                Click="OnAddOverlayRuleClick"
+                                Content="Add Rule" />
+                        </Grid>
+                        <StackPanel x:Name="OverlayRulesListPanel" Spacing="6" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
 

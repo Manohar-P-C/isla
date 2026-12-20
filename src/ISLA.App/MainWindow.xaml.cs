@@ -236,6 +236,8 @@ public sealed partial class MainWindow : Window, IDisposable
             SurfaceOpacityLabel.Text = settings.ThemePreset == IslandThemePreset.HighContrast
                 ? "Surface Opacity: 100% (High Contrast)"
                 : $"Surface Opacity: {opacityPct:0}%";
+
+            RefreshOverlayRulesList(settings.OverlayAppRules);
         }
         finally
         {
@@ -334,6 +336,10 @@ public sealed partial class MainWindow : Window, IDisposable
                 else if (info.IsEnabled && info.Snapshot.DetailModel is NotificationsViewPayload notificationsPayload)
                 {
                     row.Children.Add(BuildNotificationsSettingsPanel(info.Descriptor.Id, notificationsPayload));
+                }
+                else if (info.IsEnabled && info.Snapshot.DetailModel is GamingMetricsViewPayload gamingPayload)
+                {
+                    row.Children.Add(BuildGamingSettingsPanel(info.Descriptor.Id, gamingPayload));
                 }
 
                 ModulesListPanel.Children.Add(row);
@@ -518,6 +524,31 @@ public sealed partial class MainWindow : Window, IDisposable
         return WrapSettingsSubCard(body);
     }
 
+    private Border BuildGamingSettingsPanel(string moduleId, GamingMetricsViewPayload gaming)
+    {
+        StackPanel body = new() { Spacing = 8 };
+        TextBlock heading = new()
+        {
+            Text = "Performance Telemetry Cadence (Pauses automatically when hidden or suppressed)",
+            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            TextWrapping = TextWrapping.Wrap,
+        };
+        body.Children.Add(heading);
+
+        StackPanel controlsRow = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+        controlsRow.Children.Add(BuildModulePolicyButton(
+            moduleId,
+            gaming.IsPaused ? "Resume Sampling" : "Pause Sampling",
+            gaming.IsPaused ? "resume" : "pause"));
+        controlsRow.Children.Add(BuildModulePolicyButton(moduleId, gaming.SampleIntervalMs == 1000 ? "1s (Active)" : "1s", "interval:1000"));
+        controlsRow.Children.Add(BuildModulePolicyButton(moduleId, gaming.SampleIntervalMs == 2000 ? "2s (Active)" : "2s", "interval:2000"));
+        controlsRow.Children.Add(BuildModulePolicyButton(moduleId, gaming.SampleIntervalMs == 5000 ? "5s (Active)" : "5s", "interval:5000"));
+        body.Children.Add(controlsRow);
+
+        return WrapSettingsSubCard(body);
+    }
+
     private static Border WrapSettingsSubCard(UIElement child) =>
         new()
         {
@@ -590,6 +621,13 @@ public sealed partial class MainWindow : Window, IDisposable
                     .Append(':').Append(n.Items.Count)
                     .Append(':').Append(string.Join(',', n.AppRules.Select(r => $"{r.AppKey}={r.IsMuted}")));
             }
+            else if (m.Snapshot.DetailModel is GamingMetricsViewPayload g)
+            {
+                // Intentionally exclude transient metric counters so live sampling never tears down Settings UI controls.
+                _ = sb.Append("|gam:")
+                    .Append(g.IsPaused)
+                    .Append(':').Append(g.SampleIntervalMs);
+            }
 
             _ = sb.Append(';');
         }
@@ -661,6 +699,101 @@ public sealed partial class MainWindow : Window, IDisposable
         ApplyAndPersistSettings(_settingsCoordinator.CurrentSettings with
         {
             FullscreenBehavior = behavior,
+        });
+    }
+
+    private void RefreshOverlayRulesList(IReadOnlyList<OverlayAppRule> rules)
+    {
+        OverlayRulesListPanel.Children.Clear();
+        if (rules.Count == 0)
+        {
+            OverlayRulesListPanel.Children.Add(new TextBlock
+            {
+                Text = "No per-app overrides configured.",
+                Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            });
+            return;
+        }
+
+        foreach (OverlayAppRule rule in rules)
+        {
+            Grid row = new() { ColumnSpacing = 8 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            TextBlock label = new()
+            {
+                Text = string.Create(CultureInfo.InvariantCulture, $"{rule.ProcessName}.exe -> {rule.Behavior}"),
+                VerticalAlignment = VerticalAlignment.Center,
+                Style = (Style)Application.Current.Resources["BodyTextBlockStyle"],
+            };
+            Grid.SetColumn(label, 0);
+            row.Children.Add(label);
+
+            Button removeBtn = new()
+            {
+                Content = "Remove",
+                Tag = rule.ProcessName,
+            };
+            removeBtn.Click += OnRemoveOverlayRuleClick;
+            Grid.SetColumn(removeBtn, 1);
+            row.Children.Add(removeBtn);
+
+            OverlayRulesListPanel.Children.Add(row);
+        }
+    }
+
+    private void OnAddOverlayRuleClick(object sender, RoutedEventArgs e)
+    {
+        string raw = OverlayRuleProcessBox.Text.Trim();
+        if (raw.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            raw = raw[..^4].Trim();
+        }
+
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return;
+        }
+
+        FullscreenBehavior behavior = ((OverlayRuleBehaviorCombo.SelectedItem as ComboBoxItem)?.Tag as string) switch
+        {
+            "KeepCompact" => FullscreenBehavior.KeepCompact,
+            "KeepVisible" => FullscreenBehavior.KeepVisible,
+            _ => FullscreenBehavior.Hide,
+        };
+
+        List<OverlayAppRule> updated =
+        [
+            .. _settingsCoordinator.CurrentSettings.OverlayAppRules.Where(
+                r => !string.Equals(r.ProcessName, raw, StringComparison.OrdinalIgnoreCase)),
+            new OverlayAppRule(raw.ToLowerInvariant(), behavior),
+        ];
+
+        OverlayRuleProcessBox.Text = string.Empty;
+        ApplyAndPersistSettings(_settingsCoordinator.CurrentSettings with
+        {
+            OverlayAppRules = updated,
+        });
+    }
+
+    private void OnRemoveOverlayRuleClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string targetProcess })
+        {
+            return;
+        }
+
+        List<OverlayAppRule> updated =
+        [
+            .. _settingsCoordinator.CurrentSettings.OverlayAppRules.Where(
+                r => !string.Equals(r.ProcessName, targetProcess, StringComparison.OrdinalIgnoreCase)),
+        ];
+
+        ApplyAndPersistSettings(_settingsCoordinator.CurrentSettings with
+        {
+            OverlayAppRules = updated,
         });
     }
 

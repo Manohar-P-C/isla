@@ -31,6 +31,8 @@ public sealed partial class ModuleDetailPresenter : UserControl
         FileShelfView.Visibility = Visibility.Collapsed;
         WidgetsView.Visibility = Visibility.Collapsed;
         NotificationsView.Visibility = Visibility.Collapsed;
+        SystemControlsView.Visibility = Visibility.Collapsed;
+        GamingView.Visibility = Visibility.Collapsed;
 
         switch (snapshot?.DetailModel)
         {
@@ -57,6 +59,16 @@ public sealed partial class ModuleDetailPresenter : UserControl
             case NotificationsViewPayload notificationsPayload:
                 NotificationsView.Visibility = Visibility.Visible;
                 NotificationsView.Render(notificationsPayload, palette);
+                return true;
+
+            case SystemControlsViewPayload systemControlsPayload:
+                SystemControlsView.Visibility = Visibility.Visible;
+                SystemControlsView.Render(systemControlsPayload, palette);
+                return true;
+
+            case GamingMetricsViewPayload gamingPayload:
+                GamingView.Visibility = Visibility.Visible;
+                GamingView.Render(gamingPayload, palette);
                 return true;
 
             default:
