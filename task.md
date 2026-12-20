@@ -166,13 +166,13 @@ acceptance checklist.
 
 ## Milestone 9 --- AI-agent monitor and web drawer
 
--   [ ] Identify documented, user-authorized agent status sources.
--   [ ] Implement source adapters.
--   [ ] Display agent status with source and freshness.
--   [ ] Handle missing, stale, and malformed status data.
--   [ ] Implement pinned web destinations.
--   [ ] Implement app shortcuts and launcher.
--   [ ] Review shell-related features for reversibility and safety.
+-   [x] Identify documented, user-authorized agent status sources.
+-   [x] Implement source adapters.
+-   [x] Display agent status with source and freshness.
+-   [x] Handle missing, stale, and malformed status data.
+-   [x] Implement pinned web destinations.
+-   [x] Implement app shortcuts and launcher.
+-   [x] Review shell-related features for reversibility and safety.
 
 ## Milestone 10 --- Settings, startup, and release readiness
 

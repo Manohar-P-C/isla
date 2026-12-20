@@ -34,3 +34,12 @@ ISLA deliberately separates its optional **Quick Launcher Dock Strip** (`QuickDo
 - **Zero OS Shell Mutation:** ISLA **never** writes `HKCU\Software\Microsoft\Windows NT\CurrentVersion\Winlogon\Shell`, **never** terminates `explorer.exe`, **never** hides or hooks the native Windows Taskbar (`Shell_TrayWnd`), and **never** registers destructive OS shell replacements.
 - **Strictly Opt-In (`false` by default):** `IsBottomDockEnabled` starts disabled and requires explicit user activation in `Drawer` or `Settings`.
 - **100% Immediately Reversible:** Toggling the Quick Dock off, entering fullscreen games (`FullscreenBehavior`), disabling the `WebDrawer` module, or exiting `ISLA.exe` immediately closes and disposes `QuickDockWindow`, leaving the Windows desktop and taskbar completely untouched.
+
+---
+
+## 4. Live Verification Summary
+
+Live self-contained `Release|x64` (`artifacts\publish\win-x64\ISLA.exe`) UI verification confirmed:
+- **Agents Tab (`AgentMonitorView`):** Rendered `ISLA Demo Agent · Completed` with `Just now` freshness and `DropDirectory` source attribution alongside honest malformed-file degradation (`test-broken-agent.json · Unknown` flagged `Malformed`).
+- **Drawer & Quick Dock (`WebDrawerView` + `QuickDockWindow`):** Pinned `GitHub` (`https://github.com/`) with duplicate-pin protection, toggled the bottom `QuickDockWindow` ON cleanly (`3` visible `ISLA` windows), and toggled it OFF immediately back to `1` visible window while leaving Windows Explorer and the native Taskbar untouched.
+- **Embedded `<WebView2>` Drawer (`DrawerWebWindow`):** Positioned clear of the expanded Island (`1349,48 -> 1904,918` beside `579,0 -> 1341,648` at `1920x1200 @ 150%`) and rendered `https://github.com/` live with navigation controls and external-browser fallback.
