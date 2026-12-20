@@ -17,6 +17,7 @@ public sealed class SqliteStorageInitializer(StorageOptions options) : IIslaLife
     private const int InitialSchemaVersion = 1;
     private const int ModuleSettingsSchemaVersion = 2;
     private const int EverydayModulesSchemaVersion = 3;
+    private const int WidgetsAndNotificationsSchemaVersion = 4;
 
     public string Name => "Storage";
 
@@ -46,6 +47,7 @@ public sealed class SqliteStorageInitializer(StorageOptions options) : IIslaLife
         await ApplyMigrationV1Async(connection, cancellationToken).ConfigureAwait(false);
         await ApplyMigrationV2Async(connection, cancellationToken).ConfigureAwait(false);
         await ApplyMigrationV3Async(connection, cancellationToken).ConfigureAwait(false);
+        await ApplyMigrationV4Async(connection, cancellationToken).ConfigureAwait(false);
     }
 
     public Task ShutdownAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -165,6 +167,70 @@ public sealed class SqliteStorageInitializer(StorageOptions options) : IIslaLife
             """;
         migrateCommand.Parameters.AddWithValue("$version", EverydayModulesSchemaVersion);
         migrateCommand.Parameters.AddWithValue("$name", "003_create_everyday_module_tables");
+        migrateCommand.Parameters.AddWithValue("$appliedUtc", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        await migrateCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task ApplyMigrationV4Async(
+        SqliteConnection connection,
+        CancellationToken cancellationToken)
+    {
+        if (await IsMigrationAppliedAsync(connection, WidgetsAndNotificationsSchemaVersion, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        await using SqliteTransaction transaction = connection.BeginTransaction();
+        await using SqliteCommand migrateCommand = connection.CreateCommand();
+        migrateCommand.Transaction = transaction;
+        migrateCommand.CommandText = """
+            CREATE TABLE IF NOT EXISTS world_clocks (
+                id TEXT PRIMARY KEY,
+                label TEXT NOT NULL,
+                time_zone_id TEXT NOT NULL,
+                sort_order INTEGER NOT NULL,
+                created_utc TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS ix_world_clocks_order ON world_clocks(sort_order ASC, created_utc ASC);
+            CREATE TABLE IF NOT EXISTS todo_items (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                is_completed INTEGER NOT NULL,
+                is_pinned INTEGER NOT NULL,
+                due_utc TEXT NULL,
+                created_utc TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS ix_todo_order ON todo_items(is_completed ASC, is_pinned DESC, created_utc DESC);
+            CREATE TABLE IF NOT EXISTS reminder_items (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                due_utc TEXT NOT NULL,
+                is_completed INTEGER NOT NULL,
+                snoozed_until_utc TEXT NULL,
+                notified INTEGER NOT NULL,
+                created_utc TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS ix_reminder_due ON reminder_items(is_completed ASC, due_utc ASC);
+            CREATE TABLE IF NOT EXISTS notifications_history (
+                id TEXT PRIMARY KEY,
+                source_app TEXT NOT NULL,
+                source_display_name TEXT NOT NULL,
+                title TEXT NOT NULL,
+                body TEXT NOT NULL,
+                category TEXT NOT NULL,
+                is_read INTEGER NOT NULL,
+                is_dismissed INTEGER NOT NULL,
+                external_id TEXT NULL,
+                created_utc TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS ix_notifications_created ON notifications_history(created_utc DESC);
+            INSERT INTO schema_migrations (version, name, applied_utc)
+            VALUES ($version, $name, $appliedUtc);
+            """;
+        migrateCommand.Parameters.AddWithValue("$version", WidgetsAndNotificationsSchemaVersion);
+        migrateCommand.Parameters.AddWithValue("$name", "004_create_widgets_and_notifications_tables");
         migrateCommand.Parameters.AddWithValue("$appliedUtc", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
         await migrateCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
 
@@ -297,6 +363,8 @@ public static class StorageServiceCollectionExtensions
         services.AddSingleton<IModuleSettingsStore, SqliteModuleSettingsStore>();
         services.AddSingleton<IClipboardHistoryStore, SqliteClipboardHistoryStore>();
         services.AddSingleton<IFileShelfStore, SqliteFileShelfStore>();
+        services.AddSingleton<IWidgetsStore, SqliteWidgetsStore>();
+        services.AddSingleton<INotificationsStore, SqliteNotificationsStore>();
 
         return services;
     }
