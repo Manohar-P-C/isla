@@ -504,7 +504,7 @@ public sealed partial class IslandWindow : Window, IDisposable
             ModuleStateBadgeBorder.Visibility = Visibility.Collapsed;
         }
 
-        bool suppressDuplicateHint = mod.DetailModel is ClipboardViewPayload { HasConsent: false };
+        bool suppressDuplicateHint = mod.DetailModel is ClipboardViewPayload { HasConsent: false } or NotificationsViewPayload { NeedsOsPermission: true };
         if (!suppressDuplicateHint && !string.IsNullOrWhiteSpace(mod.RemediationHint))
         {
             RemediationHintText.Text = mod.RemediationHint;

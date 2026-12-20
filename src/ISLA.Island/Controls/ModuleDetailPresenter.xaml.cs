@@ -29,6 +29,8 @@ public sealed partial class ModuleDetailPresenter : UserControl
         MediaView.Visibility = Visibility.Collapsed;
         ClipboardView.Visibility = Visibility.Collapsed;
         FileShelfView.Visibility = Visibility.Collapsed;
+        WidgetsView.Visibility = Visibility.Collapsed;
+        NotificationsView.Visibility = Visibility.Collapsed;
 
         switch (snapshot?.DetailModel)
         {
@@ -45,6 +47,16 @@ public sealed partial class ModuleDetailPresenter : UserControl
             case FileShelfViewPayload shelfPayload:
                 FileShelfView.Visibility = Visibility.Visible;
                 FileShelfView.Render(shelfPayload, palette);
+                return true;
+
+            case WidgetsViewPayload widgetsPayload:
+                WidgetsView.Visibility = Visibility.Visible;
+                WidgetsView.Render(widgetsPayload, palette);
+                return true;
+
+            case NotificationsViewPayload notificationsPayload:
+                NotificationsView.Visibility = Visibility.Visible;
+                NotificationsView.Render(notificationsPayload, palette);
                 return true;
 
             default:

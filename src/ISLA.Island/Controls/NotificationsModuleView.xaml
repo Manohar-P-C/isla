@@ -1,0 +1,72 @@
+<UserControl
+    x:Class="ISLA.Island.Controls.NotificationsModuleView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:design="using:ISLA.Island.Design">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <design:IslandTokens />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid RowSpacing="6">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" ColumnSpacing="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Button x:Name="ActiveFilterButton" Grid.Column="0" Click="OnActionTagClick" Content="Active" Style="{StaticResource IslaActionChipButtonStyle}" Tag="filter:active" />
+            <Button x:Name="HistoryFilterButton" Grid.Column="1" Click="OnActionTagClick" Content="History" Style="{StaticResource IslaActionChipButtonStyle}" Tag="filter:history" />
+
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4">
+                <Button x:Name="QuietToggleButton" Click="OnActionTagClick" Content="Quiet" Style="{StaticResource IslaActionChipButtonStyle}" Tag="toggle-dnd" />
+                <Button x:Name="MarkReadOrClearButton" Click="OnActionTagClick" Content="Dismiss All" Style="{StaticResource IslaActionChipButtonStyle}" Tag="dismiss-all" />
+            </StackPanel>
+        </Grid>
+
+        <Border
+            x:Name="ListenerStatusBanner"
+            Grid.Row="1"
+            Padding="8,5"
+            CornerRadius="8"
+            BorderThickness="1"
+            Visibility="Collapsed">
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock
+                    x:Name="ListenerStatusText"
+                    Grid.Column="0"
+                    VerticalAlignment="Center"
+                    Style="{StaticResource IslaCaptionTextStyle}"
+                    TextWrapping="Wrap" />
+                <Button
+                    x:Name="AllowAccessButton"
+                    Grid.Column="1"
+                    Click="OnActionTagClick"
+                    Content="Allow Access"
+                    Style="{StaticResource IslaPrimaryPillButtonStyle}"
+                    Tag="request-permission"
+                    Visibility="Collapsed" />
+            </Grid>
+        </Border>
+
+        <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="NotificationsStack" Spacing="5" />
+        </ScrollViewer>
+    </Grid>
+</UserControl>

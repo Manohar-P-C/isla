@@ -18,5 +18,14 @@
             ActionInvoked="OnChildActionInvoked"
             PickFilesRequested="OnChildPickFilesRequested"
             Visibility="Collapsed" />
+        <controls:WidgetsModuleView
+            x:Name="WidgetsView"
+            ActionInvoked="OnChildActionInvoked"
+            TextInputInteractionStarted="OnChildTextInputInteractionStarted"
+            Visibility="Collapsed" />
+        <controls:NotificationsModuleView
+            x:Name="NotificationsView"
+            ActionInvoked="OnChildActionInvoked"
+            Visibility="Collapsed" />
     </Grid>
 </UserControl>
