@@ -142,14 +142,14 @@ acceptance checklist.
 
 ## Milestone 7 --- System and performance integrations
 
--   [ ] Inventory supported Windows system-control APIs.
--   [ ] Implement only verified controls.
--   [ ] Add permission and unsupported-device messaging.
--   [ ] Implement CPU and memory metrics.
--   [ ] Investigate reliable GPU and temperature data sources.
--   [ ] Investigate FPS measurement with safe, supported methods.
--   [ ] Implement overlay suppression and fullscreen behavior.
--   [ ] Test performance overhead and anti-cheat compatibility
+-   [x] Inventory supported Windows system-control APIs.
+-   [x] Implement only verified controls.
+-   [x] Add permission and unsupported-device messaging.
+-   [x] Implement CPU and memory metrics.
+-   [x] Investigate reliable GPU and temperature data sources.
+-   [x] Investigate FPS measurement with safe, supported methods.
+-   [x] Implement overlay suppression and fullscreen behavior.
+-   [x] Test performance overhead and anti-cheat compatibility
     boundaries.
 
 ## Milestone 8 --- Phone companion / PC Deck

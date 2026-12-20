@@ -29,3 +29,14 @@
 - `FullscreenDetector` evaluates `SHQueryUserNotificationState`, foreground window bounds/caption state, and queries the foreground PID using **least-privilege `PROCESS_QUERY_LIMITED_INFORMATION` (`0x1000`)**.
 - If Windows returns `ERROR_ACCESS_DENIED` (e.g., Protected Process Light / anti-cheat titles or elevated games), ISLA marks `IsProtectedProcess = true` cleanly without probing protected memory, elevating privileges, or hooking DirectX/OpenGL swapchains.
 - Per-app rules (`IslandShellSettings.OverlayAppRules`) allow users to force `Hide`, `KeepCompact`, or `KeepVisible` per executable stem cleanly across restarts.
+
+## 4. Live Hardware & Overhead Verification (`v0.7.0`, Windows 11 x64)
+
+- **Idle Shell Overhead (Collapsed)**: `0.375%` host CPU over 3 s sampling (`0.316%` initial capture), `232.8 MB` working set (`43` threads); `GamingPerformanceModule` sampling loop stays completely stopped when deactivated, paused, or suppressed.
+- **Active Perf Sampling Overhead**: `263.3 MB` working set (`42` threads; `ISLA 251.9 MB` reported in-panel).
+- **Verified Live Hardware Telemetry**:
+  - **Audio Output**: `Speakers (Realtek(R) Audio)` (`34%`, WASAPI `eRender`).
+  - **Microphone**: `Microphone Array (Intel(R) Smart Sound Technology for Digital...)` ready (WASAPI `eCapture` + `IAudioSessionManager2`).
+  - **Brightness**: `Integrated LCD · 20%` (`\\.\LCD` IOCTL).
+  - **Radios**: `Wi-Fi: On`, `BT: Off` (`RadioAccessStatus == Allowed`).
+  - **Metrics**: `Intel(R) Arc(TM) Graphics` (`3.6%` 3D PDH, `0 / 9009 MB Shared GPU Memory`), `CPU Utilization 10.5%`, `System Memory 61%` (`9.5 / 15.4 GB`), `ACPI Thermal Zone 27.9 °C`, `Display DWM · 60 Hz`.
