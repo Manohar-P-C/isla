@@ -205,6 +205,8 @@ public sealed class ModuleFrameworkTests
                 await lifecycle.InitializeAllAsync();
                 await host.InvokeModuleActionAsync("mod.alpha", "sync-now");
                 await host.SetModuleEnabledAsync("mod.beta", enabled: false);
+                await host.MoveModuleAsync("mod.beta", -1);
+                Assert.Equal(["mod.beta", "mod.alpha"], [.. host.Modules.Select(m => m.Descriptor.Id)]);
 
                 await lifecycle.ShutdownAllAsync();
             }
@@ -224,6 +226,7 @@ public sealed class ModuleFrameworkTests
 
                 await lifecycle.InitializeAllAsync();
 
+                Assert.Equal(["mod.beta", "mod.alpha"], [.. host.Modules.Select(m => m.Descriptor.Id)]);
                 ModuleRuntimeInfo alpha = host.Modules.Single(m => m.Descriptor.Id == "mod.alpha");
                 ModuleRuntimeInfo beta = host.Modules.Single(m => m.Descriptor.Id == "mod.beta");
                 Assert.True(alpha.IsEnabled);

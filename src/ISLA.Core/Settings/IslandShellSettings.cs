@@ -16,6 +16,19 @@ public enum FullscreenBehavior
     KeepVisible,
 }
 
+public enum IslandSizePreset
+{
+    Compact,
+    Standard,
+    Large,
+}
+
+public enum UpdateChannel
+{
+    Stable,
+    Beta,
+}
+
 /// <summary>
 /// Per-application overlay suppression override keyed by process executable stem (e.g. "eldenring", "vlc").
 /// </summary>
@@ -46,7 +59,10 @@ public sealed record IslandShellSettings
         IslandThemePreset themePreset = IslandThemePreset.ObsidianDark,
         double surfaceOpacity = IslandDesignTokens.DefaultSurfaceOpacity,
         bool autoCheckUpdates = true,
-        IReadOnlyList<OverlayAppRule>? overlayAppRules = null)
+        IReadOnlyList<OverlayAppRule>? overlayAppRules = null,
+        IslandSizePreset sizePreset = IslandSizePreset.Standard,
+        UpdateChannel updateChannel = UpdateChannel.Stable,
+        bool startMinimizedAtLogin = true)
     {
         IsEnabled = isEnabled;
         PlacementMode = placementMode;
@@ -54,8 +70,8 @@ public sealed record IslandShellSettings
         HorizontalOffsetDip = horizontalOffsetDip;
         TopOffsetDip = topOffsetDip;
         HoverToExpand = hoverToExpand;
-        HoverOpenDelayMs = hoverOpenDelayMs;
-        HoverCloseDelayMs = hoverCloseDelayMs;
+        HoverOpenDelayMs = Math.Clamp(hoverOpenDelayMs, 0, 1000);
+        HoverCloseDelayMs = Math.Clamp(hoverCloseDelayMs, 50, 1500);
         AutoHideWhenIdle = autoHideWhenIdle;
         FullscreenBehavior = fullscreenBehavior;
         ReducedMotion = reducedMotion;
@@ -63,7 +79,12 @@ public sealed record IslandShellSettings
         SurfaceOpacity = IslandDesignTokens.ClampSurfaceOpacity(surfaceOpacity);
         AutoCheckUpdates = autoCheckUpdates;
         OverlayAppRules = overlayAppRules ?? [];
+        SizePreset = sizePreset;
+        UpdateChannel = updateChannel;
+        StartMinimizedAtLogin = startMinimizedAtLogin;
     }
+
+    public static IslandShellSettings CreateDefault() => new();
 
     public bool IsEnabled { get; init; } = true;
     public IslandPlacementMode PlacementMode { get; init; } = IslandPlacementMode.Floating;
@@ -80,6 +101,9 @@ public sealed record IslandShellSettings
     public double SurfaceOpacity { get; init; } = IslandDesignTokens.DefaultSurfaceOpacity;
     public bool AutoCheckUpdates { get; init; } = true;
     public IReadOnlyList<OverlayAppRule> OverlayAppRules { get; init; } = [];
+    public IslandSizePreset SizePreset { get; init; } = IslandSizePreset.Standard;
+    public UpdateChannel UpdateChannel { get; init; } = UpdateChannel.Stable;
+    public bool StartMinimizedAtLogin { get; init; } = true;
 
     public bool Equals(IslandShellSettings? other)
     {
@@ -107,6 +131,9 @@ public sealed record IslandShellSettings
                ThemePreset == other.ThemePreset &&
                SurfaceOpacity == other.SurfaceOpacity &&
                AutoCheckUpdates == other.AutoCheckUpdates &&
+               SizePreset == other.SizePreset &&
+               UpdateChannel == other.UpdateChannel &&
+               StartMinimizedAtLogin == other.StartMinimizedAtLogin &&
                OverlayAppRules.SequenceEqual(other.OverlayAppRules);
     }
 
@@ -127,6 +154,9 @@ public sealed record IslandShellSettings
         hash.Add(ThemePreset);
         hash.Add(SurfaceOpacity);
         hash.Add(AutoCheckUpdates);
+        hash.Add(SizePreset);
+        hash.Add(UpdateChannel);
+        hash.Add(StartMinimizedAtLogin);
         foreach (OverlayAppRule rule in OverlayAppRules)
         {
             hash.Add(rule);

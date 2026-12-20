@@ -22,19 +22,20 @@ public static class WindowsStartupManager
             && File.Exists(executablePath);
     }
 
-    public static bool IsEnabled()
+    public static string? GetConfiguredCommand()
     {
         if (!OperatingSystem.IsWindows())
         {
-            return false;
+            return null;
         }
 
         using RegistryKey? runKey = Registry.CurrentUser.OpenSubKey(RunSubKeyPath, writable: false);
-        string? value = runKey?.GetValue(EntryName) as string;
-        return !string.IsNullOrWhiteSpace(value);
+        return runKey?.GetValue(EntryName) as string;
     }
 
-    public static void SetEnabled(bool enabled, string executablePath)
+    public static bool IsEnabled() => !string.IsNullOrWhiteSpace(GetConfiguredCommand());
+
+    public static void SetEnabled(bool enabled, string executablePath, bool startMinimized = true)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -54,7 +55,8 @@ public static class WindowsStartupManager
             throw new InvalidOperationException("Startup registration is only allowed for packaged ISLA.exe.");
         }
 
-        string quotedCommand = $"\"{Path.GetFullPath(executablePath)}\"";
-        runKey.SetValue(EntryName, quotedCommand, RegistryValueKind.String);
+        string quotedPath = $"\"{Path.GetFullPath(executablePath)}\"";
+        string command = startMinimized ? $"{quotedPath} --minimized" : quotedPath;
+        runKey.SetValue(EntryName, command, RegistryValueKind.String);
     }
 }

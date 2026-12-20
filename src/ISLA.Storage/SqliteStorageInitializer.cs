@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using ISLA.Core;
+using ISLA.Core.Diagnostics;
 using ISLA.Core.Hosting;
 using ISLA.Core.Modules;
 using ISLA.Core.Settings;
@@ -55,6 +56,36 @@ public sealed class SqliteStorageInitializer(StorageOptions options) : IIslaLife
     }
 
     public Task ShutdownAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public async Task<IReadOnlyList<SchemaMigrationSummary>> GetAppliedMigrationsAsync(CancellationToken cancellationToken = default)
+    {
+        if (!File.Exists(options.DatabasePath))
+        {
+            return [];
+        }
+
+        await using SqliteConnection connection = new($"Data Source={options.DatabasePath}");
+        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+
+        await using SqliteCommand existsCmd = connection.CreateCommand();
+        existsCmd.CommandText = "SELECT COUNT(1) FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations';";
+        long hasTable = (long)(await existsCmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? 0L);
+        if (hasTable == 0)
+        {
+            return [];
+        }
+
+        await using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT version, name, applied_utc FROM schema_migrations ORDER BY version;";
+        List<SchemaMigrationSummary> results = [];
+        await using SqliteDataReader reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(new SchemaMigrationSummary(reader.GetInt32(0), reader.GetString(1), reader.GetString(2)));
+        }
+
+        return results;
+    }
 
     private static async Task<bool> IsMigrationAppliedAsync(
         SqliteConnection connection,

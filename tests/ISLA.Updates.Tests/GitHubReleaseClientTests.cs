@@ -164,6 +164,65 @@ public sealed class GitHubReleaseClientTests
         }
     }
 
+    [Fact]
+    public void ParseHighestReleaseFromArrayJsonRespectsBetaChannelPreReleasesAndIgnoresDrafts()
+    {
+        const string json = """
+            [
+              {
+                "tag_name": "v1.1.0-draft",
+                "name": "Draft",
+                "draft": true,
+                "prerelease": true,
+                "html_url": "https://github.com/Manohar-P-C/isla/releases/tag/v1.1.0-draft",
+                "assets": []
+              },
+              {
+                "tag_name": "v1.0.0-beta.2",
+                "name": "ISLA 1.0.0 Beta 2",
+                "draft": false,
+                "prerelease": true,
+                "html_url": "https://github.com/Manohar-P-C/isla/releases/tag/v1.0.0-beta.2",
+                "assets": [
+                  {
+                    "name": "ISLA-1.0.0-beta.2.msi",
+                    "browser_download_url": "https://github.com/Manohar-P-C/isla/releases/download/v1.0.0-beta.2/ISLA-1.0.0-beta.2.msi"
+                  },
+                  {
+                    "name": "SHA256SUMS.txt",
+                    "browser_download_url": "https://github.com/Manohar-P-C/isla/releases/download/v1.0.0-beta.2/SHA256SUMS.txt"
+                  }
+                ]
+              },
+              {
+                "tag_name": "v0.9.0",
+                "name": "ISLA 0.9.0",
+                "draft": false,
+                "prerelease": false,
+                "html_url": "https://github.com/Manohar-P-C/isla/releases/tag/v0.9.0",
+                "assets": []
+              }
+            ]
+            """;
+
+        ReleaseInfo? stableOnly = GitHubReleaseClient.ParseHighestReleaseFromArrayJson(
+            json,
+            "https://github.com/Manohar-P-C/isla/releases",
+            includePreReleases: false);
+        Assert.NotNull(stableOnly);
+        Assert.Equal("v0.9.0", stableOnly.TagName);
+        Assert.False(stableOnly.IsPreRelease);
+
+        ReleaseInfo? betaPicked = GitHubReleaseClient.ParseHighestReleaseFromArrayJson(
+            json,
+            "https://github.com/Manohar-P-C/isla/releases",
+            includePreReleases: true);
+        Assert.NotNull(betaPicked);
+        Assert.Equal("v1.0.0-beta.2", betaPicked.TagName);
+        Assert.True(betaPicked.IsPreRelease);
+        Assert.True(betaPicked.SupportsVerifiedMsiUpgrade);
+    }
+
     private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

@@ -1,4 +1,5 @@
 using ISLA.Core;
+using ISLA.Core.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -57,7 +58,12 @@ public sealed partial class UpdateCoordinator : IDisposable
 
     public static bool SupportsAutomaticMsiUpgrade => WindowsUpdateInstaller.SupportsAutomaticMsiUpgrade();
 
-    public async Task<UpdateCheckResult> CheckForUpdatesAsync(CancellationToken cancellationToken = default)
+    public Task<UpdateCheckResult> CheckForUpdatesAsync(CancellationToken cancellationToken = default) =>
+        CheckForUpdatesAsync(UpdateChannel.Stable, cancellationToken);
+
+    public async Task<UpdateCheckResult> CheckForUpdatesAsync(
+        UpdateChannel channel,
+        CancellationToken cancellationToken = default)
     {
         if (!await _operationGate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
         {
@@ -72,27 +78,29 @@ public sealed partial class UpdateCoordinator : IDisposable
         try
         {
             _installer.CleanupStaleArtifacts();
-            ReleaseInfo? latest = await _releaseClient.FetchLatestReleaseAsync(cancellationToken).ConfigureAwait(false);
+            ReleaseInfo? latest = await _releaseClient.FetchLatestReleaseAsync(channel, cancellationToken).ConfigureAwait(false);
             if (latest is null || !latest.Version.IsNewerThan(_currentVersion))
             {
                 LogUpToDate(_logger, _currentVersion.Normalized);
+                string channelNote = channel == UpdateChannel.Beta ? " on the Beta channel" : string.Empty;
                 return new UpdateCheckResult(
                     UpdateCheckStatus.UpToDate,
                     _currentVersion,
                     null,
                     false,
-                    $"You are running the latest version (v{_currentVersion.Normalized}).");
+                    $"You are running the latest version (v{_currentVersion.Normalized}){channelNote}.");
             }
 
             bool canSelfUpgrade = WindowsUpdateInstaller.SupportsAutomaticMsiUpgrade() && latest.SupportsVerifiedMsiUpgrade;
             LogUpdateAvailable(_logger, _currentVersion.Normalized, latest.TagName, canSelfUpgrade);
 
+            string preReleaseTag = latest.IsPreRelease ? " [Pre-release]" : string.Empty;
             return new UpdateCheckResult(
                 UpdateCheckStatus.UpdateAvailable,
                 _currentVersion,
                 latest,
                 canSelfUpgrade,
-                $"ISLA {latest.TagName} is available (installed: v{_currentVersion.Normalized}).");
+                $"ISLA {latest.TagName}{preReleaseTag} is available (installed: v{_currentVersion.Normalized}).");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

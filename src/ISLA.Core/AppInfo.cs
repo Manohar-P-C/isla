@@ -24,6 +24,9 @@ public sealed record AppInfo(
     public Uri LatestReleaseApiUri =>
         new($"https://api.github.com/repos/{RepositorySlug}/releases/latest");
 
+    public Uri AllReleasesApiUri =>
+        new($"https://api.github.com/repos/{RepositorySlug}/releases?per_page=15");
+
     public string ReleasesPageUrl =>
         $"https://github.com/{RepositorySlug}/releases";
 

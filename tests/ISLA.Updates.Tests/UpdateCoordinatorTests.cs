@@ -74,6 +74,40 @@ public sealed class UpdateCoordinatorTests
             UpdateCheckResult upToDate = await coordinatorCurrent.CheckForUpdatesAsync();
             Assert.Equal(UpdateCheckStatus.UpToDate, upToDate.Status);
             Assert.Null(upToDate.AvailableRelease);
+
+            const string betaReleasesJson = """
+                [
+                  {
+                    "tag_name": "v1.0.0-beta.1",
+                    "name": "ISLA 1.0.0 Beta 1",
+                    "draft": false,
+                    "prerelease": true,
+                    "html_url": "https://github.com/Manohar-P-C/isla/releases/tag/v1.0.0-beta.1",
+                    "assets": []
+                  }
+                ]
+                """;
+            using StubHandler betaHandler = new(_ => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(betaReleasesJson, Encoding.UTF8, "application/json"),
+            });
+            using GitHubReleaseClient betaClient = new(
+                betaHandler,
+                new Uri("https://api.github.com/repos/Manohar-P-C/isla/releases/latest"),
+                "https://github.com/Manohar-P-C/isla/releases",
+                "0.9.0",
+                allReleasesUri: new Uri("https://api.github.com/repos/Manohar-P-C/isla/releases?per_page=15"));
+            using UpdateCoordinator coordinatorBeta = new(
+                new AppInfo("ISLA", "0.9.0", AppInfo.DefaultRepositorySlug, AppInfo.DefaultUpgradeCode),
+                paths,
+                betaClient,
+                new WindowsUpdateInstaller(paths),
+                NullLogger<UpdateCoordinator>.Instance);
+
+            UpdateCheckResult betaResult = await coordinatorBeta.CheckForUpdatesAsync(ISLA.Core.Settings.UpdateChannel.Beta);
+            Assert.Equal(UpdateCheckStatus.UpdateAvailable, betaResult.Status);
+            Assert.Equal("v1.0.0-beta.1", betaResult.AvailableRelease!.TagName);
+            Assert.Contains("[Pre-release]", betaResult.Message, StringComparison.Ordinal);
         }
         finally
         {

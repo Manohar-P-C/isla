@@ -10,7 +10,8 @@ public sealed record ReleaseInfo(
     string MsiAssetName,
     string MsiDownloadUrl,
     string ChecksumsDownloadUrl,
-    string ReleaseTitle)
+    string ReleaseTitle,
+    bool IsPreRelease = false)
 {
     public bool SupportsVerifiedMsiUpgrade =>
         !string.IsNullOrWhiteSpace(MsiAssetName)

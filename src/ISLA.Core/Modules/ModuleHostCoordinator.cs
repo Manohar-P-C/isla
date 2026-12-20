@@ -129,7 +129,8 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
                         _eventBus,
                         _settingsStore,
                         _loggerFactory.CreateLogger($"ISLA.Module.{desc.Id}"),
-                        snapshot => HandleModulePublishedState(desc.Id, snapshot));
+                        snapshot => HandleModulePublishedState(desc.Id, snapshot),
+                        settingsJson => HandleModuleSettingsJsonSaved(desc.Id, settingsJson));
 
                     ManagedModuleEntry entry = new(module, context, settings)
                     {
@@ -347,6 +348,66 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
         }
 
         ModulesUpdated?.Invoke(this, EventArgs.Empty);
+    }
+
+    public async Task MoveModuleAsync(string moduleId, int delta, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(moduleId);
+        if (delta == 0)
+        {
+            return;
+        }
+
+        List<ModuleSettingsRecord> changedSettings = [];
+
+        await _lifecycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            lock (_stateSync)
+            {
+                List<ManagedModuleEntry> ordered = GetOrderedEntriesLocked();
+                int currentIndex = ordered.FindIndex(e => string.Equals(e.Descriptor.Id, moduleId, StringComparison.OrdinalIgnoreCase));
+                if (currentIndex < 0)
+                {
+                    throw new KeyNotFoundException($"Module '{moduleId}' is not registered.");
+                }
+
+                int targetIndex = Math.Clamp(currentIndex + Math.Sign(delta), 0, ordered.Count - 1);
+                if (targetIndex == currentIndex)
+                {
+                    return;
+                }
+
+                ManagedModuleEntry moving = ordered[currentIndex];
+                ordered.RemoveAt(currentIndex);
+                ordered.Insert(targetIndex, moving);
+
+                for (int i = 0; i < ordered.Count; i++)
+                {
+                    int normalizedOrder = i * 10;
+                    if (ordered[i].Settings.DisplayOrder != normalizedOrder)
+                    {
+                        ModuleSettingsRecord next = ordered[i].Settings with { DisplayOrder = normalizedOrder };
+                        ordered[i].Settings = next;
+                        changedSettings.Add(next);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            _lifecycleGate.Release();
+        }
+
+        foreach (ModuleSettingsRecord record in changedSettings)
+        {
+            await _settingsStore.SaveAsync(record, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (changedSettings.Count > 0)
+        {
+            ModulesUpdated?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     public async Task InvokeModuleActionAsync(string moduleId, string actionId, CancellationToken cancellationToken = default)
@@ -710,6 +771,17 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
         ModulesUpdated?.Invoke(this, EventArgs.Empty);
     }
 
+    private void HandleModuleSettingsJsonSaved(string moduleId, string settingsJson)
+    {
+        lock (_stateSync)
+        {
+            if (_entries.TryGetValue(moduleId, out ManagedModuleEntry? entry))
+            {
+                entry.Settings = entry.Settings with { SettingsJson = settingsJson };
+            }
+        }
+    }
+
     private void SelectFallbackActiveModuleLocked()
     {
         ManagedModuleEntry? best = GetOrderedEntriesLocked()
@@ -781,7 +853,8 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
         IIslaEventBus eventBus,
         IModuleSettingsStore settingsStore,
         ILogger logger,
-        Action<ModulePresentationSnapshot> publishStateCallback) : IModuleContext
+        Action<ModulePresentationSnapshot> publishStateCallback,
+        Action<string> settingsJsonSavedCallback) : IModuleContext
     {
         public string ModuleId { get; } = moduleId;
         public IIslaEventBus EventBus { get; } = eventBus;
@@ -798,6 +871,7 @@ public sealed partial class ModuleHostCoordinator : IModuleHost, IIslaLifecycleP
         {
             ModuleSettingsRecord current = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
             await SettingsStore.SaveAsync(current with { SettingsJson = settingsJson }, cancellationToken).ConfigureAwait(false);
+            settingsJsonSavedCallback(settingsJson);
         }
 
         public void PublishState(ModulePresentationSnapshot snapshot)

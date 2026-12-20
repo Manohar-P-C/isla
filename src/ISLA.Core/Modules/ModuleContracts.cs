@@ -264,6 +264,8 @@ public interface IModuleHost
 
     Task SetModuleEnabledAsync(string moduleId, bool enabled, CancellationToken cancellationToken = default);
 
+    Task MoveModuleAsync(string moduleId, int delta, CancellationToken cancellationToken = default);
+
     Task InvokeModuleActionAsync(string moduleId, string actionId, CancellationToken cancellationToken = default);
 
     Task RetryModuleAsync(string moduleId, CancellationToken cancellationToken = default);
