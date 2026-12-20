@@ -66,3 +66,4 @@ GetDpiForWindow
 AddClipboardFormatListener
 RemoveClipboardFormatListener
 GetWindowThreadProcessId
+GetSystemPowerStatus

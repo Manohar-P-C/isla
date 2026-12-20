@@ -12,6 +12,8 @@ public static class WindowsServiceCollectionExtensions
         services.AddSingleton<IFullscreenDetector, FullscreenDetector>();
         services.AddSingleton<Win32ClipboardBridge>();
         services.AddSingleton<IClipboardMonitorBridge>(sp => sp.GetRequiredService<Win32ClipboardBridge>());
+        services.AddSingleton<ISystemPowerBatteryService, Win32PowerBatteryService>();
+        services.AddSingleton<IWindowsNotificationBridge, WindowsNotificationListenerBridge>();
         return services;
     }
 }
