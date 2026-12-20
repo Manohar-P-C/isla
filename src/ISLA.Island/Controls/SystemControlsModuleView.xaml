@@ -12,14 +12,14 @@
     </UserControl.Resources>
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="8" Padding="0,0,4,0">
+        <StackPanel Spacing="5" Padding="0,0,4,0">
             <!-- Output Volume -->
             <Border
                 x:Name="VolumeCard"
-                Padding="10,8"
+                Padding="9,6"
                 BorderThickness="1"
                 CornerRadius="10">
-                <StackPanel Spacing="4">
+                <StackPanel Spacing="2">
                     <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -60,7 +60,7 @@
             <!-- Microphone Mute + Activity -->
             <Border
                 x:Name="MicCard"
-                Padding="10,8"
+                Padding="9,6"
                 BorderThickness="1"
                 CornerRadius="10">
                 <Grid ColumnSpacing="8">
@@ -106,10 +106,10 @@
             <!-- Display Brightness -->
             <Border
                 x:Name="BrightnessCard"
-                Padding="10,8"
+                Padding="9,6"
                 BorderThickness="1"
                 CornerRadius="10">
-                <StackPanel Spacing="4">
+                <StackPanel Spacing="2">
                     <TextBlock
                         x:Name="BrightnessStatusText"
                         Style="{StaticResource IslaCaptionTextStyle}"
@@ -127,10 +127,10 @@
             <!-- Radios & Honest Windows Settings Launchers -->
             <Border
                 x:Name="RadiosAndLinksCard"
-                Padding="10,8"
+                Padding="9,6"
                 BorderThickness="1"
                 CornerRadius="10">
-                <StackPanel Spacing="6">
+                <StackPanel Spacing="4">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <Button
                             x:Name="WifiButton"

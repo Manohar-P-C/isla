@@ -110,8 +110,9 @@
 
                         <StackPanel Grid.Column="1" VerticalAlignment="Bottom">
                             <Button
+                                HorizontalAlignment="Stretch"
                                 Click="OnToggleIslandPreviewClick"
-                                Content="Expand / Collapse Island (Ctrl+Alt+I)" />
+                                Content="Toggle Island (Ctrl+Alt+I)" />
                         </StackPanel>
                     </Grid>
 

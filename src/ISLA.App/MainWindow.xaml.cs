@@ -118,8 +118,9 @@ public sealed partial class MainWindow : Window, IDisposable
         SystemBackdrop = new MicaBackdrop();
 
         DisplayMonitorInfo? primary = _monitorService.GetTargetMonitor(null);
-        int maxHeight = primary is not null ? Math.Max(520, primary.WorkArea.Height - 40) : 760;
-        AppWindow.Resize(new SizeInt32(680, Math.Min(760, maxHeight)));
+        int maxWidth = primary is not null ? Math.Max(680, primary.WorkArea.Width - 40) : 780;
+        int maxHeight = primary is not null ? Math.Max(520, primary.WorkArea.Height - 40) : 820;
+        AppWindow.Resize(new SizeInt32(Math.Min(780, maxWidth), Math.Min(820, maxHeight)));
 
         string iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "isla.ico");
         if (File.Exists(iconPath))

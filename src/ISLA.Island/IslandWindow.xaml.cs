@@ -570,7 +570,8 @@ public sealed partial class IslandWindow : Window, IDisposable
                 Content = info.Descriptor.DisplayName,
                 Tag = info.Descriptor.Id,
                 Style = chipStyle,
-                Padding = new Thickness(8, 4, 8, 4),
+                Padding = new Thickness(6, 3, 6, 3),
+                FontSize = 11,
                 MinWidth = 0,
             };
             IslandThemeResources.ApplyControlButtonTheme(tabButton, _activePalette, isPrimary: isSelected);

@@ -11,7 +11,7 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <Grid RowSpacing="8">
+    <Grid RowSpacing="5">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -49,60 +49,60 @@
         </Grid>
 
         <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="8" Padding="0,0,4,0">
+            <StackPanel Spacing="5" Padding="0,0,4,0">
                 <!-- CPU & Memory Row -->
-                <Grid ColumnSpacing="8">
+                <Grid ColumnSpacing="6">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <Border x:Name="CpuCard" Grid.Column="0" Padding="10,8" BorderThickness="1" CornerRadius="10">
-                        <StackPanel Spacing="4">
+                    <Border x:Name="CpuCard" Grid.Column="0" Padding="9,6" BorderThickness="1" CornerRadius="10">
+                        <StackPanel Spacing="2">
                             <TextBlock x:Name="CpuHeadingText" FontSize="11" Style="{StaticResource IslaCaptionTextStyle}" Text="CPU Utilization" />
-                            <TextBlock x:Name="CpuValueText" FontSize="18" FontWeight="SemiBold" />
+                            <TextBlock x:Name="CpuValueText" FontSize="16" FontWeight="SemiBold" />
                             <ProgressBar x:Name="CpuProgressBar" Height="4" Maximum="100" Minimum="0" />
                         </StackPanel>
                     </Border>
 
-                    <Border x:Name="MemoryCard" Grid.Column="1" Padding="10,8" BorderThickness="1" CornerRadius="10">
-                        <StackPanel Spacing="4">
+                    <Border x:Name="MemoryCard" Grid.Column="1" Padding="9,6" BorderThickness="1" CornerRadius="10">
+                        <StackPanel Spacing="2">
                             <TextBlock x:Name="MemoryHeadingText" FontSize="11" Style="{StaticResource IslaCaptionTextStyle}" Text="System Memory" />
-                            <TextBlock x:Name="MemoryValueText" FontSize="18" FontWeight="SemiBold" />
+                            <TextBlock x:Name="MemoryValueText" FontSize="16" FontWeight="SemiBold" />
                             <TextBlock x:Name="MemoryDetailText" Style="{StaticResource IslaCaptionTextStyle}" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                     </Border>
                 </Grid>
 
                 <!-- GPU & Thermal/Refresh Row -->
-                <Grid ColumnSpacing="8">
+                <Grid ColumnSpacing="6">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <Border x:Name="GpuCard" Grid.Column="0" Padding="10,8" BorderThickness="1" CornerRadius="10">
-                        <StackPanel Spacing="2">
+                    <Border x:Name="GpuCard" Grid.Column="0" Padding="9,6" BorderThickness="1" CornerRadius="10">
+                        <StackPanel Spacing="1">
                             <TextBlock x:Name="GpuNameText" FontWeight="SemiBold" Style="{StaticResource IslaCaptionTextStyle}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock x:Name="GpuValueText" FontSize="17" FontWeight="SemiBold" />
+                            <TextBlock x:Name="GpuValueText" FontSize="15" FontWeight="SemiBold" />
                             <TextBlock x:Name="GpuMemoryText" Style="{StaticResource IslaCaptionTextStyle}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock x:Name="GpuSourceText" FontSize="10.5" Style="{StaticResource IslaCaptionTextStyle}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="GpuSourceText" FontSize="10" Style="{StaticResource IslaCaptionTextStyle}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
 
-                    <Border x:Name="ThermalCard" Grid.Column="1" Padding="10,8" BorderThickness="1" CornerRadius="10">
-                        <StackPanel Spacing="2">
+                    <Border x:Name="ThermalCard" Grid.Column="1" Padding="9,6" BorderThickness="1" CornerRadius="10">
+                        <StackPanel Spacing="1">
                             <TextBlock x:Name="ThermalHeadingText" FontWeight="SemiBold" Style="{StaticResource IslaCaptionTextStyle}" Text="Thermal &amp; Refresh" />
-                            <TextBlock x:Name="ThermalValueText" FontSize="17" FontWeight="SemiBold" />
+                            <TextBlock x:Name="ThermalValueText" FontSize="15" FontWeight="SemiBold" />
                             <TextBlock x:Name="DwmRefreshText" Style="{StaticResource IslaCaptionTextStyle}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock x:Name="ThermalSourceText" FontSize="10.5" Style="{StaticResource IslaCaptionTextStyle}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="ThermalSourceText" FontSize="10" Style="{StaticResource IslaCaptionTextStyle}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
                 </Grid>
 
                 <!-- Foreground Process, Footprint & Safety Boundary -->
-                <Border x:Name="BoundaryCard" Padding="10,8" BorderThickness="1" CornerRadius="10">
-                    <StackPanel Spacing="4">
+                <Border x:Name="BoundaryCard" Padding="9,6" BorderThickness="1" CornerRadius="10">
+                    <StackPanel Spacing="2">
                         <Grid ColumnSpacing="8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
