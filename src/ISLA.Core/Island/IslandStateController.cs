@@ -271,7 +271,14 @@ public sealed class IslandStateController
             visualState = IslandVisualState.Collapsed;
         }
 
-        (double width, double height, double radius) = visualState switch
+        double sizeScale = _settings.SizePreset switch
+        {
+            IslandSizePreset.Compact => 0.90,
+            IslandSizePreset.Large => 1.12,
+            _ => 1.0,
+        };
+
+        (double baseWidth, double baseHeight, double radius) = visualState switch
         {
             IslandVisualState.Hidden => (0.0, 0.0, 0.0),
             IslandVisualState.Collapsed => (CollapsedWidthDip, CollapsedHeightDip, 16.0),
@@ -279,6 +286,9 @@ public sealed class IslandStateController
             IslandVisualState.Expanded => (ExpandedWidthDip, ExpandedHeightDip, 22.0),
             _ => (CollapsedWidthDip, CollapsedHeightDip, 16.0),
         };
+
+        double width = visualState == IslandVisualState.Hidden ? 0.0 : Math.Round(baseWidth * sizeScale);
+        double height = visualState == IslandVisualState.Hidden ? 0.0 : Math.Max(30.0, Math.Round(baseHeight * sizeScale));
 
         return new IslandStateSnapshot(
             visualState,

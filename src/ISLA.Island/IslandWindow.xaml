@@ -82,6 +82,7 @@
                     x:Name="ExpandedCard"
                     Padding="16,12"
                     RowSpacing="10"
+                    TabFocusNavigation="Cycle"
                     Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -123,6 +124,7 @@
                         <Button
                             x:Name="PinButton"
                             Grid.Column="2"
+                            AutomationProperties.Name="Pin or unpin expanded island"
                             Click="OnPinClick"
                             Content="Pin"
                             PointerEntered="OnControlButtonPointerEntered"
@@ -132,6 +134,7 @@
                         <Button
                             x:Name="DismissButton"
                             Grid.Column="3"
+                            AutomationProperties.Name="Collapse island"
                             Click="OnDismissClick"
                             Content="Close"
                             PointerEntered="OnControlButtonPointerEntered"
@@ -265,6 +268,7 @@
                         <Button
                             x:Name="SwitchModeButton"
                             Grid.Column="1"
+                            AutomationProperties.Name="Switch island placement mode"
                             Click="OnSwitchPlacementModeClick"
                             Content="Notch Mode"
                             PointerEntered="OnControlButtonPointerEntered"
@@ -274,6 +278,7 @@
                         <Button
                             x:Name="OpenSettingsButton"
                             Grid.Column="2"
+                            AutomationProperties.Name="Open ISLA Settings window"
                             Click="OnOpenSettingsClick"
                             Content="Settings"
                             PointerEntered="OnControlButtonPointerEntered"

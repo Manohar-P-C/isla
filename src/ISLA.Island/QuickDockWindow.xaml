@@ -32,6 +32,7 @@
                     Spacing="5" />
                 <Button
                     x:Name="HideDockButton"
+                    AutomationProperties.Name="Hide Quick Dock strip"
                     Click="OnHideDockClick"
                     Content="✕"
                     Padding="7,2"

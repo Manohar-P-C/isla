@@ -73,4 +73,21 @@ public sealed class IslandStateControllerTests
         });
         Assert.Equal(IslandVisualState.Hidden, controller.Current.VisualState);
     }
+
+    [Fact]
+    public void SizePresetsScaleIslandDimensionsPredictably()
+    {
+        IslandStateController compact = new(new IslandShellSettings { SizePreset = IslandSizePreset.Compact });
+        IslandStateController standard = new(new IslandShellSettings { SizePreset = IslandSizePreset.Standard });
+        IslandStateController large = new(new IslandShellSettings { SizePreset = IslandSizePreset.Large });
+
+        Assert.True(compact.Current.TargetWidthDip < standard.Current.TargetWidthDip);
+        Assert.True(standard.Current.TargetWidthDip < large.Current.TargetWidthDip);
+        Assert.True(compact.Current.TargetHeightDip >= 30.0);
+
+        large.ToggleExpanded(fromKeyboard: false);
+        standard.ToggleExpanded(fromKeyboard: false);
+        Assert.True(large.Current.TargetWidthDip > standard.Current.TargetWidthDip);
+        Assert.True(large.Current.TargetHeightDip > standard.Current.TargetHeightDip);
+    }
 }

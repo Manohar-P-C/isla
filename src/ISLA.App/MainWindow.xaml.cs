@@ -2,14 +2,17 @@ using System.Diagnostics;
 using System.Globalization;
 using ISLA.Core;
 using ISLA.Core.Design;
+using ISLA.Core.Diagnostics;
 using ISLA.Core.Modules;
 using ISLA.Core.Settings;
 using ISLA.Island;
+using ISLA.Storage;
 using ISLA.Updates;
 using ISLA.Windows;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
@@ -30,6 +33,7 @@ public sealed partial class MainWindow : Window, IDisposable
     private readonly IslandWindow _islandWindow;
     private readonly IslandSettingsCoordinator _settingsCoordinator;
     private readonly IModuleHost _moduleHost;
+    private readonly SqliteStorageInitializer _storageInitializer;
     private readonly ILogger<MainWindow> _logger;
     private readonly CancellationTokenSource _lifetimeCts = new();
 
@@ -47,6 +51,7 @@ public sealed partial class MainWindow : Window, IDisposable
         IslandWindow islandWindow,
         IslandSettingsCoordinator settingsCoordinator,
         IModuleHost moduleHost,
+        SqliteStorageInitializer storageInitializer,
         ILogger<MainWindow> logger)
     {
         ArgumentNullException.ThrowIfNull(appInfo);
@@ -56,6 +61,7 @@ public sealed partial class MainWindow : Window, IDisposable
         ArgumentNullException.ThrowIfNull(islandWindow);
         ArgumentNullException.ThrowIfNull(settingsCoordinator);
         ArgumentNullException.ThrowIfNull(moduleHost);
+        ArgumentNullException.ThrowIfNull(storageInitializer);
         ArgumentNullException.ThrowIfNull(logger);
 
         _appInfo = appInfo;
@@ -65,6 +71,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _islandWindow = islandWindow;
         _settingsCoordinator = settingsCoordinator;
         _moduleHost = moduleHost;
+        _storageInitializer = storageInitializer;
         _logger = logger;
 
         _suppressEvents = true;
@@ -136,7 +143,9 @@ public sealed partial class MainWindow : Window, IDisposable
             : "Development / portable execution";
 
         SubtitleText.Text = $"Version v{_appInfo.VersionText}  •  {mode}";
-        UpdateStatusText.Text = $"Installed version: v{_appInfo.VersionText}. Automatic update checks are enabled.";
+        UpdateStatusText.Text = _settingsCoordinator.CurrentSettings.AutoCheckUpdates
+            ? $"Installed version: v{_appInfo.VersionText} ({_settingsCoordinator.CurrentSettings.UpdateChannel} channel). Automatic checks enabled."
+            : $"Installed version: v{_appInfo.VersionText} ({_settingsCoordinator.CurrentSettings.UpdateChannel} channel). Automatic checks paused.";
 
         RefreshMonitorOptions();
         SyncUiFromSettings(_settingsCoordinator.CurrentSettings);
@@ -148,9 +157,11 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             LaunchAtStartupToggle.IsOn = WindowsStartupManager.IsEnabled();
             LaunchAtStartupToggle.IsEnabled = WindowsStartupManager.IsSupportedExecutable(packagedExe);
+            StartMinimizedToggle.IsEnabled = LaunchAtStartupToggle.IsEnabled;
             StartupNoteText.Text = LaunchAtStartupToggle.IsEnabled
-                ? $"Packaged executable: {packagedExe}"
+                ? $"Requires explicit confirmation. Registers HKCU\\...\\Run\\ISLA for {packagedExe}"
                 : "Startup registration becomes active when running from installed ISLA.exe.";
+            DiagnosticsStatusText.Text = WindowsEnvironmentInfo.DescribeEnvironment();
         }
         finally
         {
@@ -214,6 +225,21 @@ public sealed partial class MainWindow : Window, IDisposable
                 FullscreenBehavior.KeepVisible => 2,
                 _ => 0,
             };
+            IslandSizeCombo.SelectedIndex = settings.SizePreset switch
+            {
+                IslandSizePreset.Compact => 0,
+                IslandSizePreset.Large => 2,
+                _ => 1,
+            };
+
+            HoverOpenDelaySlider.Value = Math.Clamp(settings.HoverOpenDelayMs, 0, 600);
+            HoverCloseDelaySlider.Value = Math.Clamp(settings.HoverCloseDelayMs, 100, 1000);
+            HoverOpenDelayLabel.Text = $"Hover Expand Delay: {settings.HoverOpenDelayMs} ms";
+            HoverCloseDelayLabel.Text = $"Hover Collapse Delay: {settings.HoverCloseDelayMs} ms";
+
+            AutoCheckUpdatesToggle.IsOn = settings.AutoCheckUpdates;
+            UpdateChannelCombo.SelectedIndex = settings.UpdateChannel == UpdateChannel.Beta ? 1 : 0;
+            StartMinimizedToggle.IsOn = settings.StartMinimizedAtLogin;
 
             HorizontalOffsetSlider.Value = settings.HorizontalOffsetDip;
             TopOffsetSlider.Value = settings.TopOffsetDip;
@@ -285,11 +311,14 @@ public sealed partial class MainWindow : Window, IDisposable
                 return;
             }
 
-            foreach (ModuleRuntimeInfo info in modules)
+            for (int idx = 0; idx < modules.Count; idx++)
             {
+                ModuleRuntimeInfo info = modules[idx];
                 StackPanel row = new() { Spacing = 4 };
                 Grid headerGrid = new() { ColumnSpacing = 8 };
                 headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
                 ToggleSwitch toggle = new()
@@ -302,6 +331,30 @@ public sealed partial class MainWindow : Window, IDisposable
                 Grid.SetColumn(toggle, 0);
                 headerGrid.Children.Add(toggle);
 
+                Button upBtn = new()
+                {
+                    Content = "↑",
+                    Tag = info.Descriptor.Id,
+                    IsEnabled = idx > 0,
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                };
+                AutomationProperties.SetName(upBtn, $"Move {info.Descriptor.DisplayName} tab earlier");
+                upBtn.Click += OnMoveModuleUpClick;
+                Grid.SetColumn(upBtn, 1);
+                headerGrid.Children.Add(upBtn);
+
+                Button downBtn = new()
+                {
+                    Content = "↓",
+                    Tag = info.Descriptor.Id,
+                    IsEnabled = idx < modules.Count - 1,
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                };
+                AutomationProperties.SetName(downBtn, $"Move {info.Descriptor.DisplayName} tab later");
+                downBtn.Click += OnMoveModuleDownClick;
+                Grid.SetColumn(downBtn, 2);
+                headerGrid.Children.Add(downBtn);
+
                 if (info.ActivationState == ModuleActivationState.Faulted)
                 {
                     Button retryBtn = new()
@@ -311,7 +364,7 @@ public sealed partial class MainWindow : Window, IDisposable
                         VerticalAlignment = VerticalAlignment.Bottom,
                     };
                     retryBtn.Click += OnRetryModuleClick;
-                    Grid.SetColumn(retryBtn, 1);
+                    Grid.SetColumn(retryBtn, 3);
                     headerGrid.Children.Add(retryBtn);
                 }
 
@@ -395,6 +448,34 @@ public sealed partial class MainWindow : Window, IDisposable
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             LogUiOperationFailed(_logger, ex, $"retry module {moduleId}");
+        }
+    }
+
+    private async void OnMoveModuleUpClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string moduleId })
+        {
+            await MoveModuleSafeAsync(moduleId, -1);
+        }
+    }
+
+    private async void OnMoveModuleDownClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string moduleId })
+        {
+            await MoveModuleSafeAsync(moduleId, +1);
+        }
+    }
+
+    private async Task MoveModuleSafeAsync(string moduleId, int delta)
+    {
+        try
+        {
+            await _moduleHost.MoveModuleAsync(moduleId, delta, _lifetimeCts.Token);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            LogUiOperationFailed(_logger, ex, $"reorder module {moduleId}");
         }
     }
 
@@ -709,6 +790,7 @@ public sealed partial class MainWindow : Window, IDisposable
         foreach (ModuleRuntimeInfo m in modules)
         {
             _ = sb.Append(m.Descriptor.Id)
+                .Append('|').Append(m.DisplayOrder)
                 .Append('|').Append(m.IsEnabled)
                 .Append('|').Append(m.ActivationState)
                 .Append('|').Append(m.Snapshot.StateKind);
@@ -850,6 +932,75 @@ public sealed partial class MainWindow : Window, IDisposable
         ApplyAndPersistSettings(_settingsCoordinator.CurrentSettings with
         {
             FullscreenBehavior = behavior,
+        });
+    }
+
+    private void OnIslandSizeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressEvents || IslandSizeCombo.SelectedItem is not ComboBoxItem item)
+        {
+            return;
+        }
+
+        IslandSizePreset preset = (item.Tag as string) switch
+        {
+            "Compact" => IslandSizePreset.Compact,
+            "Large" => IslandSizePreset.Large,
+            _ => IslandSizePreset.Standard,
+        };
+
+        ApplyAndPersistSettings(_settingsCoordinator.CurrentSettings with
+        {
+            SizePreset = preset,
+        });
+    }
+
+    private void OnHoverTimingsChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (_suppressEvents)
+        {
+            return;
+        }
+
+        int openDelay = (int)Math.Round(HoverOpenDelaySlider.Value);
+        int closeDelay = (int)Math.Round(HoverCloseDelaySlider.Value);
+        HoverOpenDelayLabel.Text = $"Hover Expand Delay: {openDelay} ms";
+        HoverCloseDelayLabel.Text = $"Hover Collapse Delay: {closeDelay} ms";
+
+        ApplyAndPersistSettings(_settingsCoordinator.CurrentSettings with
+        {
+            HoverOpenDelayMs = openDelay,
+            HoverCloseDelayMs = closeDelay,
+        });
+    }
+
+    private void OnUpdatePreferencesChanged(object sender, RoutedEventArgs e)
+    {
+        if (_suppressEvents)
+        {
+            return;
+        }
+
+        ApplyAndPersistSettings(_settingsCoordinator.CurrentSettings with
+        {
+            AutoCheckUpdates = AutoCheckUpdatesToggle.IsOn,
+        });
+    }
+
+    private void OnUpdateChannelChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressEvents || UpdateChannelCombo.SelectedItem is not ComboBoxItem item)
+        {
+            return;
+        }
+
+        UpdateChannel channel = string.Equals(item.Tag as string, "Beta", StringComparison.Ordinal)
+            ? UpdateChannel.Beta
+            : UpdateChannel.Stable;
+
+        ApplyAndPersistSettings(_settingsCoordinator.CurrentSettings with
+        {
+            UpdateChannel = channel,
         });
     }
 
@@ -1019,6 +1170,11 @@ public sealed partial class MainWindow : Window, IDisposable
         try
         {
             await Task.Delay(TimeSpan.FromSeconds(4), _lifetimeCts.Token);
+            if (!_settingsCoordinator.CurrentSettings.AutoCheckUpdates)
+            {
+                return;
+            }
+
             await CheckForUpdatesCoreAsync(userInitiated: false);
         }
         catch (OperationCanceledException)
@@ -1056,12 +1212,14 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             UpdateProgressBar.Visibility = Visibility.Visible;
             UpdateProgressBar.IsIndeterminate = true;
-            UpdateStatusText.Text = "Checking GitHub Releases for a newer version of ISLA...";
+            UpdateStatusText.Text = $"Checking GitHub Releases ({_settingsCoordinator.CurrentSettings.UpdateChannel} channel) for ISLA updates...";
         }
 
         try
         {
-            UpdateCheckResult result = await _updateCoordinator.CheckForUpdatesAsync(_lifetimeCts.Token);
+            UpdateCheckResult result = await _updateCoordinator.CheckForUpdatesAsync(
+                _settingsCoordinator.CurrentSettings.UpdateChannel,
+                _lifetimeCts.Token);
             UpdateProgressBar.Visibility = Visibility.Collapsed;
 
             switch (result.Status)
@@ -1169,7 +1327,7 @@ public sealed partial class MainWindow : Window, IDisposable
         }
     }
 
-    private void OnLaunchAtStartupToggled(object sender, RoutedEventArgs e)
+    private async void OnLaunchAtStartupToggled(object sender, RoutedEventArgs e)
     {
         if (_suppressEvents)
         {
@@ -1182,17 +1340,143 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
+        bool targetState = LaunchAtStartupToggle.IsOn;
+        if (targetState)
+        {
+            string modeFlag = _settingsCoordinator.CurrentSettings.StartMinimizedAtLogin ? " --minimized" : string.Empty;
+            ContentDialog consentDialog = new()
+            {
+                XamlRoot = Content.XamlRoot,
+                Title = "Launch ISLA at Windows Sign-In?",
+                Content = $"Enabling startup adds a per-user Windows Run entry without administrator privileges:\n\n" +
+                          $"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\ISLA\n" +
+                          $"\"{Path.GetFullPath(exePath)}\"{modeFlag}\n\n" +
+                          "You can disable this at any time in Settings.",
+                PrimaryButtonText = "Enable at Sign-In",
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Primary,
+            };
+
+            ContentDialogResult decision = await consentDialog.ShowAsync();
+            if (decision != ContentDialogResult.Primary)
+            {
+                _suppressEvents = true;
+                LaunchAtStartupToggle.IsOn = false;
+                _suppressEvents = false;
+                return;
+            }
+        }
+
         try
         {
-            WindowsStartupManager.SetEnabled(LaunchAtStartupToggle.IsOn, exePath);
+            WindowsStartupManager.SetEnabled(targetState, exePath, _settingsCoordinator.CurrentSettings.StartMinimizedAtLogin);
+            StartupNoteText.Text = targetState
+                ? $"Startup active: {WindowsStartupManager.GetConfiguredCommand()}"
+                : $"Requires explicit confirmation. Registers HKCU\\...\\Run\\ISLA for {exePath}";
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             LogUiOperationFailed(_logger, ex, "toggle Windows startup");
             _suppressEvents = true;
-            LaunchAtStartupToggle.IsOn = !LaunchAtStartupToggle.IsOn;
+            LaunchAtStartupToggle.IsOn = !targetState;
             _suppressEvents = false;
         }
+    }
+
+    private void OnStartMinimizedToggled(object sender, RoutedEventArgs e)
+    {
+        if (_suppressEvents)
+        {
+            return;
+        }
+
+        bool startMinimized = StartMinimizedToggle.IsOn;
+        ApplyAndPersistSettings(_settingsCoordinator.CurrentSettings with
+        {
+            StartMinimizedAtLogin = startMinimized,
+        });
+
+        string? exePath = WindowsUpdateInstaller.ResolvePackagedExecutable();
+        if (exePath is not null && WindowsStartupManager.IsEnabled())
+        {
+            try
+            {
+                WindowsStartupManager.SetEnabled(true, exePath, startMinimized);
+                StartupNoteText.Text = $"Startup active: {WindowsStartupManager.GetConfiguredCommand()}";
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                LogUiOperationFailed(_logger, ex, "update startup command flags");
+            }
+        }
+    }
+
+    private async void OnExportDiagnosticsClick(object sender, RoutedEventArgs e)
+    {
+        ExportDiagnosticsButton.IsEnabled = false;
+        try
+        {
+            string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            string downloadsDir = Path.Combine(userProfile, "Downloads");
+            string targetFolder = Directory.Exists(downloadsDir) ? downloadsDir : _paths.LogsDirectory;
+            Directory.CreateDirectory(targetFolder);
+
+            string archiveName = string.Create(
+                CultureInfo.InvariantCulture,
+                $"ISLA-diagnostics-{DateTimeOffset.Now:yyyyMMdd-HHmmss}.zip");
+            string zipPath = Path.Combine(targetFolder, archiveName);
+
+            IReadOnlyList<SchemaMigrationSummary> migrations = await _storageInitializer
+                .GetAppliedMigrationsAsync(_lifetimeCts.Token);
+
+            DiagnosticsExportSummary summary = await DiagnosticsExporter.ExportPrivacySafeBundleAsync(
+                _paths,
+                _appInfo,
+                _settingsCoordinator.CurrentSettings,
+                zipPath,
+                migrations,
+                WindowsEnvironmentInfo.DescribeEnvironment(),
+                cancellationToken: _lifetimeCts.Token);
+
+            DiagnosticsStatusText.Text = string.Create(
+                CultureInfo.InvariantCulture,
+                $"Exported redacted bundle ({summary.RedactedLogFilesCount} log file(s), {summary.SchemaMigrationCount} migration(s); raw DB & secrets excluded): {summary.ArchivePath}");
+
+            _ = Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{summary.ArchivePath}\"")
+            {
+                UseShellExecute = true,
+            });
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            LogUiOperationFailed(_logger, ex, "export privacy-safe diagnostics");
+            DiagnosticsStatusText.Text = $"Diagnostics export failed: {ex.Message}";
+        }
+        finally
+        {
+            ExportDiagnosticsButton.IsEnabled = true;
+        }
+    }
+
+    private async void OnResetSettingsClick(object sender, RoutedEventArgs e)
+    {
+        ContentDialog confirmDialog = new()
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = "Reset ISLA Preferences?",
+            Content = "This restores island placement, size preset, animations, theme, and update channel to defaults. Saved module history, clipboard entries, and paired phone devices are not deleted.",
+            PrimaryButtonText = "Reset Preferences",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+        };
+
+        if (await confirmDialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        await _settingsCoordinator.UpdateSettingsAsync(IslandShellSettings.CreateDefault(), _lifetimeCts.Token);
+        DiagnosticsStatusText.Text = "Shell settings, appearance, and update preferences restored to defaults.";
     }
 
     private void OnOpenLogsClick(object sender, RoutedEventArgs e)

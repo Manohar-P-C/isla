@@ -28,10 +28,10 @@
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                <Button x:Name="BackButton" Click="OnBackClick" Content="←" Style="{StaticResource IslaActionChipButtonStyle}" />
-                <Button x:Name="ReloadButton" Click="OnReloadClick" Content="↻" Style="{StaticResource IslaActionChipButtonStyle}" />
-                <Button x:Name="BrowserButton" Click="OnOpenExternalClick" Content="Browser" Style="{StaticResource IslaActionChipButtonStyle}" />
-                <Button x:Name="CloseButton" Click="OnCloseClick" Content="Close" Style="{StaticResource IslaActionChipButtonStyle}" />
+                <Button x:Name="BackButton" AutomationProperties.Name="Navigate back" Click="OnBackClick" Content="←" Style="{StaticResource IslaActionChipButtonStyle}" />
+                <Button x:Name="ReloadButton" AutomationProperties.Name="Reload page" Click="OnReloadClick" Content="↻" Style="{StaticResource IslaActionChipButtonStyle}" />
+                <Button x:Name="BrowserButton" AutomationProperties.Name="Open current site in default browser" Click="OnOpenExternalClick" Content="Browser" Style="{StaticResource IslaActionChipButtonStyle}" />
+                <Button x:Name="CloseButton" AutomationProperties.Name="Close Web Drawer window" Click="OnCloseClick" Content="Close" Style="{StaticResource IslaActionChipButtonStyle}" />
             </StackPanel>
         </Grid>
 

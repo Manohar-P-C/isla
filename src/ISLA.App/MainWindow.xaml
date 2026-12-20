@@ -108,11 +108,49 @@
                             <ComboBoxItem Content="Keep Visible" Tag="KeepVisible" />
                         </ComboBox>
 
-                        <StackPanel Grid.Column="1" VerticalAlignment="Bottom">
-                            <Button
-                                HorizontalAlignment="Stretch"
-                                Click="OnToggleIslandPreviewClick"
-                                Content="Toggle Island (Ctrl+Alt+I)" />
+                        <ComboBox
+                            x:Name="IslandSizeCombo"
+                            Grid.Column="1"
+                            HorizontalAlignment="Stretch"
+                            Header="Island Size"
+                            SelectionChanged="OnIslandSizeChanged">
+                            <ComboBoxItem Content="Compact (90%)" Tag="Compact" />
+                            <ComboBoxItem Content="Standard (100%)" Tag="Standard" />
+                            <ComboBoxItem Content="Large (112%)" Tag="Large" />
+                        </ComboBox>
+                    </Grid>
+
+                    <Button
+                        HorizontalAlignment="Stretch"
+                        Click="OnToggleIslandPreviewClick"
+                        Content="Toggle Island (Ctrl+Alt+I)" />
+
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0" Spacing="2">
+                            <TextBlock x:Name="HoverOpenDelayLabel" Style="{StaticResource BodyTextBlockStyle}" />
+                            <Slider
+                                x:Name="HoverOpenDelaySlider"
+                                AutomationProperties.Name="Hover expand delay in milliseconds"
+                                Maximum="600"
+                                Minimum="0"
+                                StepFrequency="20"
+                                ValueChanged="OnHoverTimingsChanged" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Spacing="2">
+                            <TextBlock x:Name="HoverCloseDelayLabel" Style="{StaticResource BodyTextBlockStyle}" />
+                            <Slider
+                                x:Name="HoverCloseDelaySlider"
+                                AutomationProperties.Name="Hover collapse delay in milliseconds"
+                                Maximum="1000"
+                                Minimum="100"
+                                StepFrequency="20"
+                                ValueChanged="OnHoverTimingsChanged" />
                         </StackPanel>
                     </Grid>
 
@@ -236,6 +274,28 @@
                 CornerRadius="8">
                 <StackPanel Spacing="12">
                     <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="In-App Updates" />
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <ToggleSwitch
+                            x:Name="AutoCheckUpdatesToggle"
+                            Grid.Column="0"
+                            Header="Check updates automatically on launch"
+                            Toggled="OnUpdatePreferencesChanged" />
+
+                        <ComboBox
+                            x:Name="UpdateChannelCombo"
+                            Grid.Column="1"
+                            HorizontalAlignment="Stretch"
+                            Header="Release Channel"
+                            SelectionChanged="OnUpdateChannelChanged">
+                            <ComboBoxItem Content="Stable Releases" Tag="Stable" />
+                            <ComboBoxItem Content="Beta (Pre-releases)" Tag="Beta" />
+                        </ComboBox>
+                    </Grid>
                     <TextBlock
                         x:Name="UpdateStatusText"
                         Style="{StaticResource BodyTextBlockStyle}"
@@ -279,6 +339,10 @@
                         x:Name="LaunchAtStartupToggle"
                         Header="Launch ISLA automatically when signing in to Windows"
                         Toggled="OnLaunchAtStartupToggled" />
+                    <ToggleSwitch
+                        x:Name="StartMinimizedToggle"
+                        Header="Start minimized to system tray at sign-in"
+                        Toggled="OnStartMinimizedToggled" />
                     <TextBlock
                         x:Name="StartupNoteText"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -286,14 +350,27 @@
                         TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <Button
+                            x:Name="ExportDiagnosticsButton"
+                            Click="OnExportDiagnosticsClick"
+                            Content="Export Diagnostics (.zip)" />
+                        <Button
                             x:Name="OpenLogsButton"
                             Click="OnOpenLogsClick"
                             Content="Open Logs Folder" />
+                        <Button
+                            x:Name="ResetSettingsButton"
+                            Click="OnResetSettingsClick"
+                            Content="Reset Settings" />
                         <Button
                             x:Name="ExitIslaButton"
                             Click="OnExitIslaClick"
                             Content="Exit ISLA" />
                     </StackPanel>
+                    <TextBlock
+                        x:Name="DiagnosticsStatusText"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
         </Grid>
