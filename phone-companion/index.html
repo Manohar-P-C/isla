@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#35c8f5" />
+  <title>ISLA PC Deck</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" id="status-dot"></span>
+        <span class="brand-title">ISLA PC Deck</span>
+      </div>
+      <div class="pill-row">
+        <span class="badge" id="crypto-badge">E2EE AES-256-GCM</span>
+        <span class="badge" id="conn-badge">Offline</span>
+        <button class="btn danger hidden" id="unpair-btn" type="button">Unpair</button>
+      </div>
+    </header>
+
+    <!-- Pairing View -->
+    <section class="card" id="pair-view">
+      <div class="title-sm">Pair with ISLA Desktop</div>
+      <p class="muted" id="pair-hint">Enter the 6-digit single-use pairing code shown in ISLA Deck on your PC.</p>
+      <label class="field-label" for="pair-code-input">6-Digit Pairing Code</label>
+      <input id="pair-code-input" class="input code-input" type="text" inputmode="numeric" maxlength="6" placeholder="000000" />
+      <label class="field-label" for="device-name-input">Phone Name</label>
+      <input id="device-name-input" class="input" type="text" maxlength="40" placeholder="My Phone" />
+      <button class="btn primary" id="pair-submit-btn" type="button">Pair Securely</button>
+      <p class="error-text hidden" id="pair-error"></p>
+    </section>
+
+    <!-- Connected Deck View -->
+    <section class="hidden" id="deck-view">
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" id="tab-media" type="button" data-tab="media">Media</button>
+        <button class="tab-btn" id="tab-input" type="button" data-tab="input">Trackpad</button>
+        <button class="tab-btn" id="tab-files" type="button" data-tab="files">Files</button>
+      </div>
+
+      <!-- Media Tab -->
+      <div class="card" id="panel-media">
+        <div class="title-sm">Now Playing &amp; System Audio</div>
+        <div id="media-title" style="font-weight:700;font-size:1.05rem;">Waiting for desktop state...</div>
+        <div id="media-subtitle" class="muted">No active media session</div>
+        <div class="media-row">
+          <button class="btn" id="btn-prev" type="button">Prev</button>
+          <button class="btn primary" id="btn-playpause" type="button">Play / Pause</button>
+          <button class="btn" id="btn-next" type="button">Next</button>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
+          <span class="field-label">Master Volume: <strong id="vol-label">--%</strong></span>
+          <button class="btn" id="btn-mute" type="button">Mute</button>
+        </div>
+        <input id="vol-slider" class="slider" type="range" min="0" max="100" value="35" />
+        <div class="muted" id="pc-vitals-line">PC metrics sync when connected.</div>
+        <div class="error-text hidden" id="media-perm-banner">Media permission disabled on desktop for this device.</div>
+      </div>
+
+      <!-- Trackpad & Keyboard Tab -->
+      <div class="card hidden" id="panel-input">
+        <div class="title-sm">Authorized Trackpad &amp; Keyboard</div>
+        <div class="badge warn hidden" id="input-perm-banner">Remote input is disabled. Authorize "Allow Input" in ISLA on your PC.</div>
+        <div class="touchpad" id="touchpad-area">Drag to move cursor • Tap to left-click</div>
+        <div class="media-row">
+          <button class="btn" id="btn-lclick" type="button">Left Click</button>
+          <button class="btn" id="btn-rclick" type="button">Right Click</button>
+          <button class="btn" id="btn-scroll-up" type="button">Scroll ↑</button>
+          <button class="btn" id="btn-scroll-dn" type="button">Scroll ↓</button>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <input id="kb-text-input" class="input" type="text" maxlength="64" placeholder="Type text to send to PC..." />
+          <button class="btn primary" id="kb-send-btn" type="button">Send</button>
+        </div>
+        <div class="key-grid">
+          <button class="btn" data-key="escape" type="button">Esc</button>
+          <button class="btn" data-key="up" type="button">↑</button>
+          <button class="btn" data-key="backspace" type="button">Bksp</button>
+          <button class="btn" data-key="enter" type="button">Enter</button>
+          <button class="btn" data-key="left" type="button">←</button>
+          <button class="btn" data-key="down" type="button">↓</button>
+          <button class="btn" data-key="right" type="button">→</button>
+          <button class="btn" data-key="space" type="button">Space</button>
+        </div>
+      </div>
+
+      <!-- File Transfer Tab -->
+      <div class="card hidden" id="panel-files">
+        <div class="title-sm">Send File to PC (Requires Confirmation)</div>
+        <div class="badge warn hidden" id="files-perm-banner">File transfers disabled for this device in ISLA Desktop settings.</div>
+        <input id="file-picker" class="input" type="file" />
+        <button class="btn primary" id="file-send-btn" type="button" disabled>Send Selected File</button>
+        <div class="hidden" id="transfer-progress-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span id="transfer-name" style="font-weight:600;font-size:0.9rem;"></span>
+            <button class="btn danger" id="transfer-cancel-btn" type="button" style="padding:4px 10px;font-size:0.8rem;">Cancel</button>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="transfer-bar"></div></div>
+          <div class="muted" id="transfer-status" style="margin-top:6px;"></div>
+        </div>
+      </div>
+
+      <p class="error-text hidden" id="deck-error"></p>
+    </section>
+  </main>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

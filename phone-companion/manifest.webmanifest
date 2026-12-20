@@ -1,0 +1,19 @@
+{
+  "name": "ISLA PC Deck",
+  "short_name": "ISLA Deck",
+  "description": "Authenticated and encrypted mobile companion for ISLA desktop controls, touchpad, keyboard, and file transfers.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b0e14",
+  "theme_color": "#35c8f5",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
