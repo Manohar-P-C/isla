@@ -278,7 +278,7 @@ public sealed class PhoneDeckModuleTests : IDisposable
         FakeRemoteInput input = new();
         FakeMediaBackend media = new();
         FakeSystemControl sys = new();
-        StubModuleContext ctx = new(PhoneDeckModule.ModuleId, "{ \"listenPort\": 0 }");
+        StubModuleContext ctx = new(PhoneDeckModule.ModuleId, "{ \"isServerEnabled\": true, \"listenPort\": 0 }");
 
         PhoneDeckModule module = new(
             _store,

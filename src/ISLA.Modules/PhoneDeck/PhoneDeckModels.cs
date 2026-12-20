@@ -7,7 +7,7 @@ namespace ISLA.Modules.PhoneDeck;
 /// Persisted user configuration for the Phone Companion / PC Deck module.
 /// </summary>
 public sealed record PhoneDeckSettingsModel(
-    bool IsServerEnabled = true,
+    bool IsServerEnabled = false,
     int ListenPort = 58420,
     bool PreferTlsLinks = false,
     string? SelectedLanIp = null)

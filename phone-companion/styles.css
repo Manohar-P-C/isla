@@ -26,7 +26,9 @@ html, body {
 }
 
 .app-shell {
+  width: 100%;
   max-width: 520px;
+  min-width: 0;
   margin: 0 auto;
   padding: 14px;
   display: flex;
@@ -94,6 +96,9 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .title-sm {
@@ -111,6 +116,7 @@ html, body {
 
 .input {
   width: 100%;
+  min-width: 0;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -125,8 +131,8 @@ html, body {
 }
 
 .code-input {
-  letter-spacing: 0.25em;
-  font-size: 1.3rem;
+  letter-spacing: 0.16em;
+  font-size: 1.2rem;
   font-weight: 700;
   text-align: center;
 }
@@ -182,6 +188,7 @@ html, body {
 
 .media-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
