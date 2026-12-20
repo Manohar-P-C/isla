@@ -176,17 +176,17 @@ acceptance checklist.
 
 ## Milestone 10 --- Settings, startup, and release readiness
 
--   [ ] Complete settings UI.
--   [ ] Implement startup behavior with clear user consent.
--   [ ] Implement versioned SQLite migrations.
--   [ ] Add diagnostics export with sensitive-data safeguards.
--   [ ] Add update strategy and release channel.
--   [ ] Add installer and uninstall behavior.
--   [ ] Test clean install, upgrade, rollback, and uninstall.
--   [ ] Test supported Windows versions and hardware configurations.
--   [ ] Run accessibility and performance audits.
--   [ ] Complete feature-by-feature parity review.
--   [ ] Document known differences and release notes.
+-   [x] Complete settings UI.
+-   [x] Implement startup behavior with clear user consent.
+-   [x] Implement versioned SQLite migrations.
+-   [x] Add diagnostics export with sensitive-data safeguards.
+-   [x] Add update strategy and release channel.
+-   [x] Add installer and uninstall behavior.
+-   [x] Test clean install, upgrade, rollback, and uninstall.
+-   [x] Test supported Windows versions and hardware configurations.
+-   [x] Run accessibility and performance audits.
+-   [x] Complete feature-by-feature parity review.
+-   [x] Document known differences and release notes.
 
 ## Suggested Git workflow
 
@@ -203,10 +203,10 @@ Merge only after build, tests, and review pass.
 
 ## Definition of done for every task
 
--   [ ] Implementation is functional, not a placeholder.
--   [ ] Reference behavior has been checked.
--   [ ] Loading, empty, error, and permission states are handled.
--   [ ] Tests pass.
--   [ ] No known critical regression.
--   [ ] Accessibility and privacy have been considered.
--   [ ] Documentation and parity notes are updated.
+-   [x] Implementation is functional, not a placeholder.
+-   [x] Reference behavior has been checked.
+-   [x] Loading, empty, error, and permission states are handled.
+-   [x] Tests pass.
+-   [x] No known critical regression.
+-   [x] Accessibility and privacy have been considered.
+-   [x] Documentation and parity notes are updated.
