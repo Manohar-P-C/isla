@@ -1,6 +1,6 @@
 ﻿<Project>
   <PropertyGroup>
-    <IslaVersion>0.6.0</IslaVersion>
+    <IslaVersion>0.7.0</IslaVersion>
     <Version>$(IslaVersion)</Version>
     <AssemblyVersion>$(IslaVersion).0</AssemblyVersion>
     <FileVersion>$(IslaVersion).0</FileVersion>
