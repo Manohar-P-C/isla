@@ -19,6 +19,7 @@ public static class WindowsServiceCollectionExtensions
         services.AddSingleton<INetworkDiscoveryService, LocalNetworkDiscoveryService>();
         services.AddSingleton<ISecretProtector, Win32SecretProtector>();
         services.AddSingleton<IRemoteInputService, Win32RemoteInputService>();
+        services.AddSingleton<IAppLauncherService, Win32AppLauncherService>();
         return services;
     }
 }
