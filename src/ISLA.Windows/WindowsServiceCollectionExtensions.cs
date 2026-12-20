@@ -16,6 +16,9 @@ public static class WindowsServiceCollectionExtensions
         services.AddSingleton<IWindowsNotificationBridge, WindowsNotificationListenerBridge>();
         services.AddSingleton<ISystemControlService, Win32SystemControlService>();
         services.AddSingleton<IPerformanceMetricsService, Win32PerformanceMetricsService>();
+        services.AddSingleton<INetworkDiscoveryService, LocalNetworkDiscoveryService>();
+        services.AddSingleton<ISecretProtector, Win32SecretProtector>();
+        services.AddSingleton<IRemoteInputService, Win32RemoteInputService>();
         return services;
     }
 }
