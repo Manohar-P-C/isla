@@ -14,6 +14,8 @@ public static class WindowsServiceCollectionExtensions
         services.AddSingleton<IClipboardMonitorBridge>(sp => sp.GetRequiredService<Win32ClipboardBridge>());
         services.AddSingleton<ISystemPowerBatteryService, Win32PowerBatteryService>();
         services.AddSingleton<IWindowsNotificationBridge, WindowsNotificationListenerBridge>();
+        services.AddSingleton<ISystemControlService, Win32SystemControlService>();
+        services.AddSingleton<IPerformanceMetricsService, Win32PerformanceMetricsService>();
         return services;
     }
 }

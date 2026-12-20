@@ -1,5 +1,8 @@
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 using Windows.Win32;
 using Windows.Win32.Foundation;
+using Windows.Win32.System.Threading;
 using Windows.Win32.UI.Shell;
 using Windows.Win32.UI.WindowsAndMessaging;
 
@@ -8,7 +11,9 @@ namespace ISLA.Windows;
 public sealed record ForegroundWindowAssessment(
     bool IsFullscreenAppActive,
     bool IsMaximizedWindowActive,
-    string? ForegroundClassName);
+    string? ForegroundClassName,
+    string? ForegroundProcessName = null,
+    bool IsProtectedProcess = false);
 
 public interface IFullscreenDetector
 {
@@ -53,15 +58,19 @@ public sealed unsafe class FullscreenDetector(IDisplayMonitorService monitorServ
         int len = PInvoke.GetClassName(fgHwnd, new PWSTR(classBuffer), 256);
         string className = len > 0 ? new string(classBuffer, 0, len) : string.Empty;
 
+        uint pid = 0;
+        _ = PInvoke.GetWindowThreadProcessId(fgHwnd, &pid);
+        (string? processName, bool isProtectedProcess) = InspectForegroundProcess(pid);
+
         if (!PInvoke.GetWindowRect(fgHwnd, out RECT rect))
         {
-            return new ForegroundWindowAssessment(notificationFullscreen, false, className);
+            return new ForegroundWindowAssessment(notificationFullscreen, false, className, processName, isProtectedProcess);
         }
 
         DisplayMonitorInfo? monitor = monitorService.GetMonitorForWindow((nint)fgHwnd.Value);
         if (monitor is null)
         {
-            return new ForegroundWindowAssessment(notificationFullscreen, false, className);
+            return new ForegroundWindowAssessment(notificationFullscreen, false, className, processName, isProtectedProcess);
         }
 
         PixelRect fgBounds = new(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
@@ -70,7 +79,7 @@ public sealed unsafe class FullscreenDetector(IDisplayMonitorService monitorServ
         long captionMask = (long)WINDOW_STYLE.WS_CAPTION;
         bool hasCaptionStyle = ((long)rawStyle & captionMask) == captionMask;
 
-        return EvaluateForegroundBounds(
+        ForegroundWindowAssessment boundsResult = EvaluateForegroundBounds(
             fgBounds,
             monitor.Bounds,
             monitor.WorkArea,
@@ -78,6 +87,51 @@ public sealed unsafe class FullscreenDetector(IDisplayMonitorService monitorServ
             notificationFullscreen,
             isZoomed,
             hasCaptionStyle);
+
+        return boundsResult with
+        {
+            ForegroundProcessName = processName,
+            IsProtectedProcess = isProtectedProcess,
+        };
+    }
+
+    internal static (string? ProcessName, bool IsProtectedProcess) InspectForegroundProcess(uint pid)
+    {
+        if (!OperatingSystem.IsWindows() || pid == 0)
+        {
+            return (null, false);
+        }
+
+        try
+        {
+            // Least-privilege query only; never probe memory or use PROCESS_ALL_ACCESS against protected/anti-cheat processes.
+            using SafeFileHandle handle = PInvoke.OpenProcess_SafeHandle(
+                PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION,
+                false,
+                pid);
+
+            if (handle.IsInvalid)
+            {
+                int err = Marshal.GetLastWin32Error();
+                const int ErrorAccessDenied = 5;
+                return (null, err == ErrorAccessDenied);
+            }
+
+            Span<char> buffer = stackalloc char[512];
+            uint size = (uint)buffer.Length;
+            if (!PInvoke.QueryFullProcessImageName(handle, PROCESS_NAME_FORMAT.PROCESS_NAME_WIN32, buffer, ref size) || size == 0)
+            {
+                return (null, false);
+            }
+
+            string fullPath = new(buffer[..(int)size]);
+            string stem = Path.GetFileNameWithoutExtension(fullPath);
+            return (string.IsNullOrWhiteSpace(stem) ? null : stem, false);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.ComponentModel.Win32Exception or IOException or ArgumentException)
+        {
+            return (null, ex is UnauthorizedAccessException or System.ComponentModel.Win32Exception);
+        }
     }
 
     public static ForegroundWindowAssessment EvaluateForegroundBounds(
