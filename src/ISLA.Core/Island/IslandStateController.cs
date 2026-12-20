@@ -51,6 +51,8 @@ public sealed class IslandStateController
     private bool _isHoverExpanded;
     private bool _isPointerInside;
     private bool _isSuppressedByFullscreen;
+    private string? _foregroundProcessName;
+    private bool _isProtectedForeground;
     private bool _isKeyboardFocused;
     private bool _isTopEdgeTriggered;
 
@@ -61,6 +63,10 @@ public sealed class IslandStateController
     }
 
     public IslandStateSnapshot Current { get; private set; }
+
+    public string? ForegroundProcessName => _foregroundProcessName;
+
+    public bool IsProtectedForeground => _isProtectedForeground;
 
     public event EventHandler<IslandStateSnapshot>? StateChanged;
 
@@ -78,15 +84,25 @@ public sealed class IslandStateController
         RefreshState();
     }
 
-    public void UpdateFullscreenState(bool isFullscreenActive)
+    public void UpdateFullscreenState(bool isFullscreenActive) =>
+        UpdateForegroundContext(isFullscreenActive, foregroundProcessName: null, isProtectedProcess: false);
+
+    public void UpdateForegroundContext(bool isFullscreenActive, string? foregroundProcessName, bool isProtectedProcess)
     {
-        if (_isSuppressedByFullscreen == isFullscreenActive)
+        string? normalizedProcess = NormalizeProcessStem(foregroundProcessName);
+        if (_isSuppressedByFullscreen == isFullscreenActive &&
+            string.Equals(_foregroundProcessName, normalizedProcess, StringComparison.OrdinalIgnoreCase) &&
+            _isProtectedForeground == isProtectedProcess)
         {
             return;
         }
 
         _isSuppressedByFullscreen = isFullscreenActive;
-        if (isFullscreenActive && _settings.FullscreenBehavior != FullscreenBehavior.KeepVisible)
+        _foregroundProcessName = normalizedProcess;
+        _isProtectedForeground = isProtectedProcess;
+
+        (_, FullscreenBehavior effectiveBehavior) = ResolveEffectiveSuppression();
+        if (effectiveBehavior != FullscreenBehavior.KeepVisible && (_isSuppressedByFullscreen || IsMatchedAppSuppressionActive()))
         {
             _isPinnedExpanded = false;
             _isHoverExpanded = false;
@@ -219,7 +235,8 @@ public sealed class IslandStateController
                 0);
         }
 
-        if (_isSuppressedByFullscreen && _settings.FullscreenBehavior == FullscreenBehavior.Hide)
+        (bool effectiveSuppressed, FullscreenBehavior effectiveBehavior) = ResolveEffectiveSuppression();
+        if (effectiveSuppressed && effectiveBehavior == FullscreenBehavior.Hide)
         {
             return new IslandStateSnapshot(
                 IslandVisualState.Hidden,
@@ -234,7 +251,7 @@ public sealed class IslandStateController
                 0);
         }
 
-        bool suppressExpansion = _isSuppressedByFullscreen && _settings.FullscreenBehavior == FullscreenBehavior.KeepCompact;
+        bool suppressExpansion = effectiveSuppressed && effectiveBehavior == FullscreenBehavior.KeepCompact;
 
         IslandVisualState visualState;
         if (!suppressExpansion && (_isPinnedExpanded || _isHoverExpanded))
@@ -267,12 +284,57 @@ public sealed class IslandStateController
             visualState,
             _statusKind,
             _isPinnedExpanded,
-            _isSuppressedByFullscreen,
+            effectiveSuppressed,
             _isKeyboardFocused,
             _compactLabel,
             _detailSubtitle,
             width,
             height,
             radius);
+    }
+
+    private (bool Suppressed, FullscreenBehavior Behavior) ResolveEffectiveSuppression()
+    {
+        if (_foregroundProcessName is not null && _settings.OverlayAppRules is { Count: > 0 })
+        {
+            OverlayAppRule? match = _settings.OverlayAppRules.FirstOrDefault(r =>
+                string.Equals(NormalizeProcessStem(r.ProcessName), _foregroundProcessName, StringComparison.OrdinalIgnoreCase));
+
+            if (match is not null)
+            {
+                return match.Behavior == FullscreenBehavior.KeepVisible
+                    ? (false, FullscreenBehavior.KeepVisible)
+                    : (true, match.Behavior);
+            }
+        }
+
+        if (_isSuppressedByFullscreen)
+        {
+            return (true, _settings.FullscreenBehavior);
+        }
+
+        return (false, FullscreenBehavior.KeepVisible);
+    }
+
+    private bool IsMatchedAppSuppressionActive()
+    {
+        (bool suppressed, _) = ResolveEffectiveSuppression();
+        return suppressed;
+    }
+
+    private static string? NormalizeProcessStem(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        string trimmed = raw.Trim();
+        if (trimmed.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            trimmed = trimmed[..^4].TrimEnd();
+        }
+
+        return trimmed.Length == 0 ? null : trimmed.ToLowerInvariant();
     }
 }

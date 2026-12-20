@@ -17,6 +17,11 @@ public enum FullscreenBehavior
 }
 
 /// <summary>
+/// Per-application overlay suppression override keyed by process executable stem (e.g. "eldenring", "vlc").
+/// </summary>
+public sealed record OverlayAppRule(string ProcessName, FullscreenBehavior Behavior);
+
+/// <summary>
 /// Persisted user preferences governing island placement, interaction, fullscreen rules, appearance, and updates.
 /// </summary>
 public sealed record IslandShellSettings
@@ -40,7 +45,8 @@ public sealed record IslandShellSettings
         bool reducedMotion = false,
         IslandThemePreset themePreset = IslandThemePreset.ObsidianDark,
         double surfaceOpacity = IslandDesignTokens.DefaultSurfaceOpacity,
-        bool autoCheckUpdates = true)
+        bool autoCheckUpdates = true,
+        IReadOnlyList<OverlayAppRule>? overlayAppRules = null)
     {
         IsEnabled = isEnabled;
         PlacementMode = placementMode;
@@ -56,6 +62,7 @@ public sealed record IslandShellSettings
         ThemePreset = themePreset;
         SurfaceOpacity = IslandDesignTokens.ClampSurfaceOpacity(surfaceOpacity);
         AutoCheckUpdates = autoCheckUpdates;
+        OverlayAppRules = overlayAppRules ?? [];
     }
 
     public bool IsEnabled { get; init; } = true;
@@ -72,6 +79,61 @@ public sealed record IslandShellSettings
     public IslandThemePreset ThemePreset { get; init; } = IslandThemePreset.ObsidianDark;
     public double SurfaceOpacity { get; init; } = IslandDesignTokens.DefaultSurfaceOpacity;
     public bool AutoCheckUpdates { get; init; } = true;
+    public IReadOnlyList<OverlayAppRule> OverlayAppRules { get; init; } = [];
+
+    public bool Equals(IslandShellSettings? other)
+    {
+        if (ReferenceEquals(this, other))
+        {
+            return true;
+        }
+
+        if (other is null)
+        {
+            return false;
+        }
+
+        return IsEnabled == other.IsEnabled &&
+               PlacementMode == other.PlacementMode &&
+               string.Equals(PreferredMonitorDeviceName, other.PreferredMonitorDeviceName, StringComparison.Ordinal) &&
+               HorizontalOffsetDip == other.HorizontalOffsetDip &&
+               TopOffsetDip == other.TopOffsetDip &&
+               HoverToExpand == other.HoverToExpand &&
+               HoverOpenDelayMs == other.HoverOpenDelayMs &&
+               HoverCloseDelayMs == other.HoverCloseDelayMs &&
+               AutoHideWhenIdle == other.AutoHideWhenIdle &&
+               FullscreenBehavior == other.FullscreenBehavior &&
+               ReducedMotion == other.ReducedMotion &&
+               ThemePreset == other.ThemePreset &&
+               SurfaceOpacity == other.SurfaceOpacity &&
+               AutoCheckUpdates == other.AutoCheckUpdates &&
+               OverlayAppRules.SequenceEqual(other.OverlayAppRules);
+    }
+
+    public override int GetHashCode()
+    {
+        HashCode hash = new();
+        hash.Add(IsEnabled);
+        hash.Add(PlacementMode);
+        hash.Add(PreferredMonitorDeviceName, StringComparer.Ordinal);
+        hash.Add(HorizontalOffsetDip);
+        hash.Add(TopOffsetDip);
+        hash.Add(HoverToExpand);
+        hash.Add(HoverOpenDelayMs);
+        hash.Add(HoverCloseDelayMs);
+        hash.Add(AutoHideWhenIdle);
+        hash.Add(FullscreenBehavior);
+        hash.Add(ReducedMotion);
+        hash.Add(ThemePreset);
+        hash.Add(SurfaceOpacity);
+        hash.Add(AutoCheckUpdates);
+        foreach (OverlayAppRule rule in OverlayAppRules)
+        {
+            hash.Add(rule);
+        }
+
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
