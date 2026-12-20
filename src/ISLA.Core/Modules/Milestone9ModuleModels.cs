@@ -114,6 +114,15 @@ public interface IWebDrawerStore
     Task DeleteShortcutAsync(string id, CancellationToken cancellationToken = default);
 }
 
+public sealed record WebDrawerOpenRequestedEvent(string Url, string Title);
+
+public sealed record WebDrawerCloseRequestedEvent;
+
+public sealed record WebDrawerDockStateChangedEvent(
+    bool IsBottomDockEnabled,
+    IReadOnlyList<PinnedWebDestination> Destinations,
+    IReadOnlyList<AppShortcutItem> Shortcuts);
+
 /// <summary>
 /// Validates pinned URLs strictly to safe HTTP/HTTPS destinations and strips unsafe/control text.
 /// </summary>
@@ -198,6 +207,15 @@ public static class AgentStatusJsonParser
         TimeSpan staleThreshold,
         DateTimeOffset? fallbackTimestampUtc = null)
     {
+        // Strip optional UTF-8 BOM so scripts created by Windows/PowerShell tools parse cleanly.
+        if (utf8Bytes.Length >= 3 &&
+            utf8Bytes[0] == 0xEF &&
+            utf8Bytes[1] == 0xBB &&
+            utf8Bytes[2] == 0xBF)
+        {
+            utf8Bytes = utf8Bytes[3..];
+        }
+
         if (utf8Bytes.IsEmpty)
         {
             return CreateMalformed(sourceId, sourceKind, sourceLabel, "Empty status payload.");

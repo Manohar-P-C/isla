@@ -2,10 +2,12 @@ using ISLA.Core.Modules;
 using ISLA.Modules.Clipboard;
 using ISLA.Modules.FileShelf;
 using ISLA.Modules.Gaming;
+using ISLA.Modules.AgentMonitor;
 using ISLA.Modules.Media;
 using ISLA.Modules.Notifications;
 using ISLA.Modules.PhoneDeck;
 using ISLA.Modules.SystemControls;
+using ISLA.Modules.WebDrawer;
 using ISLA.Modules.Widgets;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -37,6 +39,8 @@ public static class ModulesServiceCollectionExtensions
         services.AddSingleton<IIslaModule, SystemControlsModule>();
         services.AddSingleton<IIslaModule, GamingPerformanceModule>();
         services.AddSingleton<IIslaModule, PhoneDeckModule>();
+        services.AddSingleton<IIslaModule, AgentMonitorModule>();
+        services.AddSingleton<IIslaModule, WebDrawerModule>();
         return services;
     }
 }
