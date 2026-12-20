@@ -18,6 +18,7 @@ public sealed class SqliteStorageInitializer(StorageOptions options) : IIslaLife
     private const int ModuleSettingsSchemaVersion = 2;
     private const int EverydayModulesSchemaVersion = 3;
     private const int WidgetsAndNotificationsSchemaVersion = 4;
+    private const int PhoneCompanionSchemaVersion = 5;
 
     public string Name => "Storage";
 
@@ -48,6 +49,7 @@ public sealed class SqliteStorageInitializer(StorageOptions options) : IIslaLife
         await ApplyMigrationV2Async(connection, cancellationToken).ConfigureAwait(false);
         await ApplyMigrationV3Async(connection, cancellationToken).ConfigureAwait(false);
         await ApplyMigrationV4Async(connection, cancellationToken).ConfigureAwait(false);
+        await ApplyMigrationV5Async(connection, cancellationToken).ConfigureAwait(false);
     }
 
     public Task ShutdownAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -236,6 +238,55 @@ public sealed class SqliteStorageInitializer(StorageOptions options) : IIslaLife
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    private static async Task ApplyMigrationV5Async(
+        SqliteConnection connection,
+        CancellationToken cancellationToken)
+    {
+        if (await IsMigrationAppliedAsync(connection, PhoneCompanionSchemaVersion, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        await using SqliteTransaction transaction = connection.BeginTransaction();
+        await using SqliteCommand migrateCommand = connection.CreateCommand();
+        migrateCommand.Transaction = transaction;
+        migrateCommand.CommandText = """
+            CREATE TABLE IF NOT EXISTS phone_paired_devices (
+                device_id TEXT PRIMARY KEY,
+                device_name TEXT NOT NULL,
+                protected_secret_b64 TEXT NOT NULL,
+                allow_media INTEGER NOT NULL,
+                allow_input INTEGER NOT NULL,
+                allow_files INTEGER NOT NULL,
+                created_utc TEXT NOT NULL,
+                last_seen_utc TEXT NULL,
+                last_remote_endpoint TEXT NULL
+            );
+            CREATE TABLE IF NOT EXISTS phone_transfer_records (
+                transfer_id TEXT PRIMARY KEY,
+                device_id TEXT NOT NULL,
+                device_name TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                byte_size INTEGER NOT NULL,
+                bytes_received INTEGER NOT NULL,
+                sha256_hex TEXT NOT NULL,
+                state TEXT NOT NULL,
+                saved_path TEXT NULL,
+                status_message TEXT NULL,
+                created_utc TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS ix_phone_transfers_created ON phone_transfer_records(created_utc DESC);
+            INSERT INTO schema_migrations (version, name, applied_utc)
+            VALUES ($version, $name, $appliedUtc);
+            """;
+        migrateCommand.Parameters.AddWithValue("$version", PhoneCompanionSchemaVersion);
+        migrateCommand.Parameters.AddWithValue("$name", "005_create_phone_companion_tables");
+        migrateCommand.Parameters.AddWithValue("$appliedUtc", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        await migrateCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
 }
 
 /// <summary>
@@ -365,6 +416,7 @@ public static class StorageServiceCollectionExtensions
         services.AddSingleton<IFileShelfStore, SqliteFileShelfStore>();
         services.AddSingleton<IWidgetsStore, SqliteWidgetsStore>();
         services.AddSingleton<INotificationsStore, SqliteNotificationsStore>();
+        services.AddSingleton<IPhoneCompanionStore, SqlitePhoneCompanionStore>();
 
         return services;
     }

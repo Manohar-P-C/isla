@@ -67,3 +67,47 @@ public sealed record PhoneDeckViewPayload(
     IReadOnlyList<CompanionFileTransferSummary> Transfers,
     string? ServerError,
     string? StatusMessage);
+
+public sealed record PairedDeviceStoredRecord(
+    string DeviceId,
+    string DeviceName,
+    string ProtectedSecretBase64,
+    bool AllowMedia,
+    bool AllowInput,
+    bool AllowFiles,
+    DateTimeOffset CreatedUtc,
+    DateTimeOffset? LastSeenUtc,
+    string? LastRemoteEndpoint);
+
+public sealed record CompanionTransferStoredRecord(
+    string TransferId,
+    string DeviceId,
+    string DeviceName,
+    string FileName,
+    long ByteSize,
+    long BytesReceived,
+    string Sha256Hex,
+    CompanionTransferState State,
+    string? SavedPath,
+    string? StatusMessage,
+    DateTimeOffset CreatedUtc);
+
+/// <summary>
+/// Persists DPAPI-protected paired devices and phone-to-PC transfer history.
+/// </summary>
+public interface IPhoneCompanionStore
+{
+    Task<IReadOnlyList<PairedDeviceStoredRecord>> LoadDevicesAsync(CancellationToken cancellationToken = default);
+
+    Task SaveDeviceAsync(PairedDeviceStoredRecord device, CancellationToken cancellationToken = default);
+
+    Task DeleteDeviceAsync(string deviceId, CancellationToken cancellationToken = default);
+
+    Task UpdateDevicePermissionsAsync(string deviceId, bool allowMedia, bool allowInput, bool allowFiles, CancellationToken cancellationToken = default);
+
+    Task UpdateDeviceLastSeenAsync(string deviceId, DateTimeOffset lastSeenUtc, string? remoteEndpoint, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<CompanionTransferStoredRecord>> LoadTransfersAsync(int limit = 20, CancellationToken cancellationToken = default);
+
+    Task SaveTransferAsync(CompanionTransferStoredRecord transfer, CancellationToken cancellationToken = default);
+}
