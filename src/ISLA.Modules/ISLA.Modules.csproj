@@ -10,6 +10,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="..\..\phone-companion\**" LinkBase="PhoneCompanionAssets" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\ISLA.Core\ISLA.Core.csproj" />
     <ProjectReference Include="..\ISLA.Storage\ISLA.Storage.csproj" />
     <ProjectReference Include="..\ISLA.Windows\ISLA.Windows.csproj" />

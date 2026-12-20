@@ -4,6 +4,7 @@ using ISLA.Modules.FileShelf;
 using ISLA.Modules.Gaming;
 using ISLA.Modules.Media;
 using ISLA.Modules.Notifications;
+using ISLA.Modules.PhoneDeck;
 using ISLA.Modules.SystemControls;
 using ISLA.Modules.Widgets;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,6 +36,7 @@ public static class ModulesServiceCollectionExtensions
         services.AddSingleton<IIslaModule, NotificationsModule>();
         services.AddSingleton<IIslaModule, SystemControlsModule>();
         services.AddSingleton<IIslaModule, GamingPerformanceModule>();
+        services.AddSingleton<IIslaModule, PhoneDeckModule>();
         return services;
     }
 }
