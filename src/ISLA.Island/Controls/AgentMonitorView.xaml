@@ -1,0 +1,90 @@
+<UserControl
+    x:Class="ISLA.Island.Controls.AgentMonitorView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:design="using:ISLA.Island.Design">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <design:IslandTokens />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid RowSpacing="6">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Action Bar -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="4">
+            <Button x:Name="RefreshButton" Click="OnActionTagClick" Content="Refresh" Style="{StaticResource IslaActionChipButtonStyle}" Tag="refresh" />
+            <Button x:Name="SampleButton" Click="OnActionTagClick" Content="Sample" Style="{StaticResource IslaActionChipButtonStyle}" Tag="write-sample" />
+            <Button x:Name="WebhookButton" Click="OnActionTagClick" Content="Webhook: Off" Style="{StaticResource IslaActionChipButtonStyle}" Tag="toggle-webhook" />
+            <Button x:Name="HintsButton" Click="OnActionTagClick" Content="Hints: Off" Style="{StaticResource IslaActionChipButtonStyle}" Tag="toggle-process-hints" />
+        </StackPanel>
+
+        <!-- Loopback Webhook Attribution Strip (Secret masked by default) -->
+        <Border
+            x:Name="WebhookBanner"
+            Grid.Row="1"
+            Padding="9,6"
+            BorderThickness="1"
+            CornerRadius="10"
+            Visibility="Collapsed">
+            <Grid ColumnSpacing="6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock
+                    x:Name="WebhookInfoText"
+                    Grid.Column="0"
+                    VerticalAlignment="Center"
+                    FontSize="10.5"
+                    Style="{StaticResource IslaCaptionTextStyle}"
+                    TextWrapping="Wrap" />
+                <Button
+                    x:Name="CopySnippetButton"
+                    Grid.Column="1"
+                    Click="OnCopyWebhookSnippetClick"
+                    Content="Copy PS"
+                    Style="{StaticResource IslaActionChipButtonStyle}" />
+            </Grid>
+        </Border>
+
+        <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="6" Padding="0,0,4,0">
+                <!-- Explicitly Add Authorized File -->
+                <Grid ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox
+                        x:Name="AddFileBox"
+                        Grid.Column="0"
+                        FontSize="11"
+                        GotFocus="OnTextBoxGotFocus"
+                        PlaceholderText="Authorize local status .json path..." />
+                    <Button
+                        x:Name="AddFileButton"
+                        Grid.Column="1"
+                        Click="OnAddAuthorizedFileClick"
+                        Content="Authorize"
+                        Style="{StaticResource IslaActionChipButtonStyle}" />
+                </Grid>
+
+                <StackPanel x:Name="EntriesStack" Spacing="5" />
+
+                <TextBlock
+                    x:Name="FeedbackStatusText"
+                    Style="{StaticResource IslaCaptionTextStyle}"
+                    TextWrapping="Wrap"
+                    Visibility="Collapsed" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

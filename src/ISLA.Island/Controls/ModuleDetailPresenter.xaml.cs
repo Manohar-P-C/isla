@@ -34,6 +34,8 @@ public sealed partial class ModuleDetailPresenter : UserControl
         SystemControlsView.Visibility = Visibility.Collapsed;
         GamingView.Visibility = Visibility.Collapsed;
         PhoneDeckView.Visibility = Visibility.Collapsed;
+        AgentMonitorView.Visibility = Visibility.Collapsed;
+        WebDrawerView.Visibility = Visibility.Collapsed;
 
         switch (snapshot?.DetailModel)
         {
@@ -75,6 +77,16 @@ public sealed partial class ModuleDetailPresenter : UserControl
             case PhoneDeckViewPayload phoneDeckPayload:
                 PhoneDeckView.Visibility = Visibility.Visible;
                 PhoneDeckView.Render(phoneDeckPayload, palette);
+                return true;
+
+            case AgentMonitorViewPayload agentMonitorPayload:
+                AgentMonitorView.Visibility = Visibility.Visible;
+                AgentMonitorView.Render(agentMonitorPayload, palette);
+                return true;
+
+            case WebDrawerViewPayload webDrawerPayload:
+                WebDrawerView.Visibility = Visibility.Visible;
+                WebDrawerView.Render(webDrawerPayload, palette);
                 return true;
 
             default:

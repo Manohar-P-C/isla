@@ -346,6 +346,14 @@ public sealed partial class MainWindow : Window, IDisposable
                 {
                     row.Children.Add(BuildPhoneDeckSettingsPanel(info.Descriptor.Id, deckPayload));
                 }
+                else if (info.IsEnabled && info.Snapshot.DetailModel is AgentMonitorViewPayload agentPayload)
+                {
+                    row.Children.Add(BuildAgentMonitorSettingsPanel(info.Descriptor.Id, agentPayload));
+                }
+                else if (info.IsEnabled && info.Snapshot.DetailModel is WebDrawerViewPayload drawerPayload)
+                {
+                    row.Children.Add(BuildWebDrawerSettingsPanel(info.Descriptor.Id, drawerPayload));
+                }
 
                 ModulesListPanel.Children.Add(row);
             }
@@ -527,6 +535,62 @@ public sealed partial class MainWindow : Window, IDisposable
         return WrapSettingsSubCard(body);
     }
 
+    private Border BuildAgentMonitorSettingsPanel(string moduleId, AgentMonitorViewPayload agents)
+    {
+        StackPanel body = new() { Spacing = 8 };
+        TextBlock heading = new()
+        {
+            Text = string.Create(CultureInfo.InvariantCulture, $"Authorized Sources: {agents.Sources.Count} registered · Stale after {agents.StaleThresholdSeconds / 60}m"),
+            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            TextWrapping = TextWrapping.Wrap,
+        };
+        body.Children.Add(heading);
+
+        StackPanel controlsRow = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+        controlsRow.Children.Add(BuildModulePolicyButton(
+            moduleId,
+            agents.IsWebhookEnabled ? "Stop Loopback Webhook" : "Start Loopback Webhook",
+            "toggle-webhook"));
+        controlsRow.Children.Add(BuildModulePolicyButton(
+            moduleId,
+            agents.EnableProcessHints ? "Process Hints: On" : "Process Hints: Off",
+            "toggle-process-hints"));
+        controlsRow.Children.Add(BuildModulePolicyButton(
+            moduleId,
+            agents.StaleThresholdSeconds == 300 ? "Stale: 5m (Active)" : "Stale: 5m",
+            "stale:300"));
+        controlsRow.Children.Add(BuildModulePolicyButton(
+            moduleId,
+            agents.StaleThresholdSeconds == 60 ? "Stale: 1m (Active)" : "Stale: 1m",
+            "stale:60"));
+        body.Children.Add(controlsRow);
+
+        return WrapSettingsSubCard(body);
+    }
+
+    private Border BuildWebDrawerSettingsPanel(string moduleId, WebDrawerViewPayload drawer)
+    {
+        StackPanel body = new() { Spacing = 8 };
+        TextBlock heading = new()
+        {
+            Text = string.Create(CultureInfo.InvariantCulture, $"Pinned Sites: {drawer.Destinations.Count} · Shortcuts: {drawer.Shortcuts.Count}. Optional Quick Dock never modifies Explorer or Windows Taskbar."),
+            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            TextWrapping = TextWrapping.Wrap,
+        };
+        body.Children.Add(heading);
+
+        StackPanel controlsRow = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+        controlsRow.Children.Add(BuildModulePolicyButton(
+            moduleId,
+            drawer.IsBottomDockEnabled ? "Disable Quick Dock (Revert)" : "Enable Optional Quick Dock",
+            "toggle-dock"));
+        body.Children.Add(controlsRow);
+
+        return WrapSettingsSubCard(body);
+    }
+
     private Border BuildNotificationsSettingsPanel(string moduleId, NotificationsViewPayload notifications)
     {
         StackPanel body = new() { Spacing = 8 };
@@ -699,6 +763,21 @@ public sealed partial class MainWindow : Window, IDisposable
                     .Append(':').Append(pd.ActivePairing?.PairingCode)
                     .Append(':').Append(pd.Transfers.Count)
                     .Append(':').Append(string.Join(',', pd.PairedDevices.Select(d => $"{d.DeviceId}={d.IsConnected}{d.AllowMedia}{d.AllowInput}{d.AllowFiles}")));
+            }
+            else if (m.Snapshot.DetailModel is AgentMonitorViewPayload ag)
+            {
+                _ = sb.Append("|ag:")
+                    .Append(ag.IsWebhookEnabled)
+                    .Append(':').Append(ag.EnableProcessHints)
+                    .Append(':').Append(ag.StaleThresholdSeconds)
+                    .Append(':').Append(ag.Sources.Count);
+            }
+            else if (m.Snapshot.DetailModel is WebDrawerViewPayload wd)
+            {
+                _ = sb.Append("|wd:")
+                    .Append(wd.IsBottomDockEnabled)
+                    .Append(':').Append(wd.Destinations.Count)
+                    .Append(':').Append(wd.Shortcuts.Count);
             }
 
             _ = sb.Append(';');

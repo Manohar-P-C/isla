@@ -1,0 +1,66 @@
+<Window
+    x:Class="ISLA.Island.DrawerWebWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:design="using:ISLA.Island.Design">
+    <Grid x:Name="RootGrid" Padding="10" RowSpacing="8">
+        <Grid.Resources>
+            <ResourceDictionary>
+                <ResourceDictionary.MergedDictionaries>
+                    <design:IslandTokens />
+                </ResourceDictionary.MergedDictionaries>
+            </ResourceDictionary>
+        </Grid.Resources>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" ColumnSpacing="6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
+                <TextBlock x:Name="TitleText" FontSize="13" FontWeight="SemiBold" Text="ISLA Web Drawer" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="UrlText" FontSize="10.5" IsTextSelectionEnabled="True" Style="{StaticResource IslaCaptionTextStyle}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <Button x:Name="BackButton" Click="OnBackClick" Content="←" Style="{StaticResource IslaActionChipButtonStyle}" />
+                <Button x:Name="ReloadButton" Click="OnReloadClick" Content="↻" Style="{StaticResource IslaActionChipButtonStyle}" />
+                <Button x:Name="BrowserButton" Click="OnOpenExternalClick" Content="Browser" Style="{StaticResource IslaActionChipButtonStyle}" />
+                <Button x:Name="CloseButton" Click="OnCloseClick" Content="Close" Style="{StaticResource IslaActionChipButtonStyle}" />
+            </StackPanel>
+        </Grid>
+
+        <Border
+            x:Name="ContentHostBorder"
+            Grid.Row="1"
+            BorderThickness="1"
+            CornerRadius="10">
+            <Grid>
+                <WebView2 x:Name="BrowserView" />
+                <StackPanel
+                    x:Name="FallbackPanel"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="8"
+                    Padding="18"
+                    Visibility="Collapsed">
+                    <TextBlock
+                        x:Name="FallbackText"
+                        HorizontalTextAlignment="Center"
+                        TextWrapping="Wrap" />
+                    <Button
+                        x:Name="FallbackBrowserButton"
+                        HorizontalAlignment="Center"
+                        Click="OnOpenExternalClick"
+                        Content="Open in Default Browser"
+                        Style="{StaticResource IslaPrimaryPillButtonStyle}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

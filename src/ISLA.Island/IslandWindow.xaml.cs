@@ -36,6 +36,8 @@ public sealed partial class IslandWindow : Window, IDisposable
     private readonly IslandStateController _stateController;
     private readonly IModuleHost? _moduleHost;
     private readonly Win32ClipboardBridge? _clipboardBridge;
+    private readonly IIslaEventBus? _eventBus;
+    private readonly IAppLauncherService? _appLauncher;
     private readonly ILogger<IslandWindow> _logger;
 
     private readonly NativeIslandWindowController _nativeController;
@@ -44,6 +46,13 @@ public sealed partial class IslandWindow : Window, IDisposable
     private readonly DispatcherQueueTimer _hoverCloseTimer;
     private readonly DispatcherQueueTimer _environmentMonitorTimer;
     private readonly DispatcherQueueTimer _pointerHoverPollTimer;
+
+    private IDisposable? _drawerOpenSub;
+    private IDisposable? _drawerCloseSub;
+    private IDisposable? _dockStateSub;
+    private DrawerWebWindow? _drawerWindow;
+    private QuickDockWindow? _quickDockWindow;
+    private WebDrawerDockStateChangedEvent? _latestDockState;
 
     private IslandShellSettings _settings;
     private IslandThemePalette _activePalette;
@@ -65,7 +74,9 @@ public sealed partial class IslandWindow : Window, IDisposable
         ILogger<IslandWindow> logger,
         IModuleHost? moduleHost = null,
         IslandShellSettings? initialSettings = null,
-        Win32ClipboardBridge? clipboardBridge = null)
+        Win32ClipboardBridge? clipboardBridge = null,
+        IIslaEventBus? eventBus = null,
+        IAppLauncherService? appLauncher = null)
     {
         ArgumentNullException.ThrowIfNull(appInfo);
         ArgumentNullException.ThrowIfNull(monitorService);
@@ -79,6 +90,8 @@ public sealed partial class IslandWindow : Window, IDisposable
         _stateController = stateController;
         _moduleHost = moduleHost;
         _clipboardBridge = clipboardBridge;
+        _eventBus = eventBus;
+        _appLauncher = appLauncher;
         _logger = logger;
         _settings = initialSettings ?? new IslandShellSettings();
         _activePalette = IslandDesignTokens.ResolvePalette(_settings.ThemePreset, _settings.SurfaceOpacity);
@@ -124,6 +137,36 @@ public sealed partial class IslandWindow : Window, IDisposable
             _moduleHost.ActiveSnapshotChanged += OnHostActiveSnapshotChanged;
             _moduleHost.ModulesUpdated += OnHostModulesUpdated;
             _activeModuleSnapshot = _moduleHost.ActiveSnapshot;
+
+            ModuleRuntimeInfo? drawerInfo = _moduleHost.Modules.FirstOrDefault(
+                m => string.Equals(m.Descriptor.Id, "isla.webdrawer", StringComparison.OrdinalIgnoreCase) && m.IsEnabled);
+            if (drawerInfo?.Snapshot.DetailModel is WebDrawerViewPayload initialDrawer && initialDrawer.IsBottomDockEnabled)
+            {
+                _latestDockState = new WebDrawerDockStateChangedEvent(true, initialDrawer.Destinations, initialDrawer.Shortcuts);
+            }
+        }
+
+        if (_eventBus is not null)
+        {
+            _drawerOpenSub = _eventBus.Subscribe<WebDrawerOpenRequestedEvent>((evt, _) =>
+            {
+                DispatcherQueue.TryEnqueue(() => HandleWebDrawerOpenAsync(evt));
+                return Task.CompletedTask;
+            });
+            _drawerCloseSub = _eventBus.Subscribe<WebDrawerCloseRequestedEvent>((_, _) =>
+            {
+                DispatcherQueue.TryEnqueue(() => _drawerWindow?.HideDrawer());
+                return Task.CompletedTask;
+            });
+            _dockStateSub = _eventBus.Subscribe<WebDrawerDockStateChangedEvent>((evt, _) =>
+            {
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    _latestDockState = evt;
+                    RenderQuickDock();
+                });
+                return Task.CompletedTask;
+            });
         }
 
         Closed += OnWindowClosed;
@@ -135,6 +178,7 @@ public sealed partial class IslandWindow : Window, IDisposable
         SyncStateFromActiveModule();
         RefreshModuleSwitcher();
         ApplySnapshot(_stateController.Current, snapImmediately: true);
+        RenderQuickDock();
     }
 
     public event EventHandler? OpenSettingsRequested;
@@ -148,6 +192,7 @@ public sealed partial class IslandWindow : Window, IDisposable
         _stateController.UpdateSettings(settings);
         ApplyThemePalette();
         ApplySnapshot(_stateController.Current, snapImmediately: false);
+        RenderQuickDock();
     }
 
     public void SetStatus(IslandStatusKind kind, string compactLabel, string detailSubtitle)
@@ -188,6 +233,13 @@ public sealed partial class IslandWindow : Window, IDisposable
             _moduleHost.ModulesUpdated -= OnHostModulesUpdated;
         }
 
+        _drawerOpenSub?.Dispose();
+        _drawerCloseSub?.Dispose();
+        _dockStateSub?.Dispose();
+        _drawerWindow?.Dispose();
+        _drawerWindow = null;
+        _quickDockWindow?.Dispose();
+        _quickDockWindow = null;
         _nativeController.EnvironmentChanged -= OnNativeEnvironmentChanged;
         _nativeController.ToggleHotKeyPressed -= OnToggleHotKeyPressed;
         _clipboardBridge?.DetachController(_nativeController);
@@ -282,6 +334,11 @@ public sealed partial class IslandWindow : Window, IDisposable
 
         IslandStateSnapshot previous = _renderedSnapshot;
         _renderedSnapshot = snapshot;
+
+        if (previous.IsSuppressedByFullscreen != snapshot.IsSuppressedByFullscreen)
+        {
+            RenderQuickDock();
+        }
 
         if (snapshot.VisualState == IslandVisualState.Hidden)
         {
@@ -950,6 +1007,79 @@ public sealed partial class IslandWindow : Window, IDisposable
             await _moduleHost.SelectModuleAsync("isla.fileshelf");
             _stateController.FocusExpanded();
         }
+    }
+
+    private async void HandleWebDrawerOpenAsync(WebDrawerOpenRequestedEvent evt)
+    {
+        if (_disposed || _appLauncher is null)
+        {
+            return;
+        }
+
+        if (_drawerWindow is null)
+        {
+            _drawerWindow = new DrawerWebWindow(_monitorService, _appLauncher);
+            _drawerWindow.DrawerHidden += (_, _) =>
+            {
+                if (_moduleHost is not null && !_disposed)
+                {
+                    _ = _moduleHost.InvokeModuleActionAsync("isla.webdrawer", "close-drawer");
+                }
+            };
+        }
+
+        await _drawerWindow.OpenDestinationAsync(evt.Url, evt.Title, _activePalette, _settings.PreferredMonitorDeviceName);
+    }
+
+    private void RenderQuickDock()
+    {
+        if (_disposed || _latestDockState is null)
+        {
+            return;
+        }
+
+        if (!_latestDockState.IsBottomDockEnabled)
+        {
+            _quickDockWindow?.Dispose();
+            _quickDockWindow = null;
+            return;
+        }
+
+        if (_quickDockWindow is null)
+        {
+            _quickDockWindow = new QuickDockWindow(_monitorService);
+            _quickDockWindow.ActionRequested += async (_, rawAction) =>
+            {
+                if (_moduleHost is null || _disposed)
+                {
+                    return;
+                }
+
+                if (rawAction.StartsWith("web:", StringComparison.Ordinal))
+                {
+                    await _moduleHost.InvokeModuleActionAsync("isla.webdrawer", $"open-web:{rawAction[4..]}");
+                }
+                else if (rawAction.StartsWith("app:", StringComparison.Ordinal))
+                {
+                    await _moduleHost.InvokeModuleActionAsync("isla.webdrawer", $"launch-shortcut:{rawAction[4..]}");
+                }
+            };
+            _quickDockWindow.HideDockRequested += async (_, _) =>
+            {
+                if (_moduleHost is not null && !_disposed)
+                {
+                    await _moduleHost.InvokeModuleActionAsync("isla.webdrawer", "toggle-dock");
+                }
+            };
+        }
+
+        _quickDockWindow.RenderDock(
+            isEnabled: _latestDockState.IsBottomDockEnabled && _settings.IsEnabled,
+            isSuppressedByFullscreen: _stateController.Current.IsSuppressedByFullscreen,
+            destinations: _latestDockState.Destinations,
+            shortcuts: _latestDockState.Shortcuts,
+            palette: _activePalette,
+            preferredMonitorDeviceName: _settings.PreferredMonitorDeviceName);
     }
 
     private void OnWindowClosed(object sender, WindowEventArgs args)

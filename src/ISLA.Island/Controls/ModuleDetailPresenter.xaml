@@ -39,5 +39,15 @@
             x:Name="PhoneDeckView"
             ActionInvoked="OnChildActionInvoked"
             Visibility="Collapsed" />
+        <controls:AgentMonitorView
+            x:Name="AgentMonitorView"
+            ActionInvoked="OnChildActionInvoked"
+            TextInputInteractionStarted="OnChildTextInputInteractionStarted"
+            Visibility="Collapsed" />
+        <controls:WebDrawerView
+            x:Name="WebDrawerView"
+            ActionInvoked="OnChildActionInvoked"
+            TextInputInteractionStarted="OnChildTextInputInteractionStarted"
+            Visibility="Collapsed" />
     </Grid>
 </UserControl>
