@@ -33,6 +33,7 @@ public sealed partial class ModuleDetailPresenter : UserControl
         NotificationsView.Visibility = Visibility.Collapsed;
         SystemControlsView.Visibility = Visibility.Collapsed;
         GamingView.Visibility = Visibility.Collapsed;
+        PhoneDeckView.Visibility = Visibility.Collapsed;
 
         switch (snapshot?.DetailModel)
         {
@@ -69,6 +70,11 @@ public sealed partial class ModuleDetailPresenter : UserControl
             case GamingMetricsViewPayload gamingPayload:
                 GamingView.Visibility = Visibility.Visible;
                 GamingView.Render(gamingPayload, palette);
+                return true;
+
+            case PhoneDeckViewPayload phoneDeckPayload:
+                PhoneDeckView.Visibility = Visibility.Visible;
+                PhoneDeckView.Render(phoneDeckPayload, palette);
                 return true;
 
             default:

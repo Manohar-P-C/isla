@@ -342,6 +342,10 @@ public sealed partial class MainWindow : Window, IDisposable
                 {
                     row.Children.Add(BuildGamingSettingsPanel(info.Descriptor.Id, gamingPayload));
                 }
+                else if (info.IsEnabled && info.Snapshot.DetailModel is PhoneDeckViewPayload deckPayload)
+                {
+                    row.Children.Add(BuildPhoneDeckSettingsPanel(info.Descriptor.Id, deckPayload));
+                }
 
                 ModulesListPanel.Children.Add(row);
             }
@@ -464,6 +468,61 @@ public sealed partial class MainWindow : Window, IDisposable
         row2.Children.Add(BuildModulePolicyButton(moduleId, widgets.Visibility.Power ? "Power: On" : "Power: Off", "toggle-widget:power"));
         row2.Children.Add(BuildModulePolicyButton(moduleId, widgets.Use24HourClock ? "24h Clock" : "12h Clock", "toggle-24h"));
         body.Children.Add(row2);
+
+        return WrapSettingsSubCard(body);
+    }
+
+    private Border BuildPhoneDeckSettingsPanel(string moduleId, PhoneDeckViewPayload deck)
+    {
+        StackPanel body = new() { Spacing = 8 };
+        TextBlock heading = new()
+        {
+            Text = deck.IsServerRunning && deck.SelectedLanEndpoint is not null
+                ? string.Create(CultureInfo.InvariantCulture, $"Phone Companion listening on {deck.SelectedLanEndpoint}:{deck.ListenPort} ({deck.PreferredScheme.ToUpperInvariant()}, E2EE AES-256-GCM)")
+                : "Phone Companion server paused",
+            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            TextWrapping = TextWrapping.Wrap,
+        };
+        body.Children.Add(heading);
+
+        StackPanel topRow = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+        topRow.Children.Add(BuildModulePolicyButton(
+            moduleId,
+            deck.ActivePairing is not null ? "Cancel Pairing" : "New Pairing Code",
+            deck.ActivePairing is not null ? "cancel-pairing" : "start-pairing"));
+        topRow.Children.Add(BuildModulePolicyButton(
+            moduleId,
+            deck.IsServerEnabled ? "Stop Server" : "Start Server",
+            "toggle-server"));
+        if (deck.IsTlsEnabled)
+        {
+            topRow.Children.Add(BuildModulePolicyButton(
+                moduleId,
+                deck.PreferredScheme == "https" ? "QR Link: HTTPS" : "QR Link: HTTP",
+                "toggle-tls-links"));
+        }
+
+        body.Children.Add(topRow);
+
+        if (deck.PairedDevices.Count > 0)
+        {
+            foreach (PairedCompanionDevice dev in deck.PairedDevices)
+            {
+                StackPanel devRow = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+                devRow.Children.Add(new TextBlock
+                {
+                    Text = string.Create(CultureInfo.InvariantCulture, $"{dev.DeviceName} ({(dev.IsConnected ? "Online" : "Offline")})"),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                });
+                devRow.Children.Add(BuildModulePolicyButton(moduleId, dev.AllowMedia ? "Media: On" : "Media: Off", $"toggle-media:{dev.DeviceId}"));
+                devRow.Children.Add(BuildModulePolicyButton(moduleId, dev.AllowInput ? "Input: On" : "Input: Off", $"toggle-input:{dev.DeviceId}"));
+                devRow.Children.Add(BuildModulePolicyButton(moduleId, dev.AllowFiles ? "Files: On" : "Files: Off", $"toggle-files:{dev.DeviceId}"));
+                devRow.Children.Add(BuildModulePolicyButton(moduleId, "Revoke", $"revoke:{dev.DeviceId}"));
+                body.Children.Add(devRow);
+            }
+        }
 
         return WrapSettingsSubCard(body);
     }
@@ -628,6 +687,18 @@ public sealed partial class MainWindow : Window, IDisposable
                 _ = sb.Append("|gam:")
                     .Append(g.IsPaused)
                     .Append(':').Append(g.SampleIntervalMs);
+            }
+            else if (m.Snapshot.DetailModel is PhoneDeckViewPayload pd)
+            {
+                _ = sb.Append("|pd:")
+                    .Append(pd.IsServerEnabled)
+                    .Append(':').Append(pd.IsServerRunning)
+                    .Append(':').Append(pd.ListenPort)
+                    .Append(':').Append(pd.PreferredScheme)
+                    .Append(':').Append(pd.SelectedLanEndpoint)
+                    .Append(':').Append(pd.ActivePairing?.PairingCode)
+                    .Append(':').Append(pd.Transfers.Count)
+                    .Append(':').Append(string.Join(',', pd.PairedDevices.Select(d => $"{d.DeviceId}={d.IsConnected}{d.AllowMedia}{d.AllowInput}{d.AllowFiles}")));
             }
 
             _ = sb.Append(';');

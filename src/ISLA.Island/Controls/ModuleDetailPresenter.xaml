@@ -35,5 +35,9 @@
             x:Name="GamingView"
             ActionInvoked="OnChildActionInvoked"
             Visibility="Collapsed" />
+        <controls:PhoneDeckModuleView
+            x:Name="PhoneDeckView"
+            ActionInvoked="OnChildActionInvoked"
+            Visibility="Collapsed" />
     </Grid>
 </UserControl>
