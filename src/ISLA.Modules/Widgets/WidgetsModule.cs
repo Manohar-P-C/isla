@@ -660,17 +660,25 @@ public sealed partial class WidgetsModule : IIslaModule, IDisposable
     private async Task RefreshExternalFeedsAsync(bool forceWeather, CancellationToken cancellationToken)
     {
         DateTimeOffset nowUtc = _timeProvider.GetUtcNow();
-        if (_settings.ShowCalendar)
+        Task<CalendarReadResult>? calendarTask = _settings.ShowCalendar
+            ? _calendarBackend.ReadUpcomingEventsAsync(nowUtc, TimeSpan.FromDays(7), cancellationToken)
+            : null;
+        Task<DevicePowerSummary>? powerTask = _settings.ShowPower
+            ? _powerService.ReadPowerStatusAsync(cancellationToken)
+            : null;
+        Task weatherTask = RefreshWeatherOnlyAsync(force: forceWeather, cancellationToken);
+
+        if (calendarTask is not null)
         {
-            _calendarState = await _calendarBackend.ReadUpcomingEventsAsync(nowUtc, TimeSpan.FromDays(7), cancellationToken).ConfigureAwait(false);
+            _calendarState = await calendarTask.ConfigureAwait(false);
         }
 
-        if (_settings.ShowPower)
+        if (powerTask is not null)
         {
-            _powerSummary = await _powerService.ReadPowerStatusAsync(cancellationToken).ConfigureAwait(false);
+            _powerSummary = await powerTask.ConfigureAwait(false);
         }
 
-        await RefreshWeatherOnlyAsync(force: forceWeather, cancellationToken).ConfigureAwait(false);
+        await weatherTask.ConfigureAwait(false);
 
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try

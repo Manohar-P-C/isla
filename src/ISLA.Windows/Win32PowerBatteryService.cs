@@ -130,7 +130,7 @@ public sealed class Win32PowerBatteryService : ISystemPowerBatteryService
         try
         {
             using CancellationTokenSource timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutCts.CancelAfter(TimeSpan.FromMilliseconds(1200));
+            timeoutCts.CancelAfter(TimeSpan.FromMilliseconds(300));
 
             string[] requestedProperties = [DeviceBatteryPercentPropertyKey, DeviceConnectedPropertyKey];
             string aqs = "System.Devices.Aep.IsConnected:=System.StructuredQueryType.Boolean#True";

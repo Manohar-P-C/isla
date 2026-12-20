@@ -569,6 +569,8 @@ public sealed partial class IslandWindow : Window, IDisposable
                 Content = info.Descriptor.DisplayName,
                 Tag = info.Descriptor.Id,
                 Style = chipStyle,
+                Padding = new Thickness(8, 4, 8, 4),
+                MinWidth = 0,
             };
             IslandThemeResources.ApplyControlButtonTheme(tabButton, _activePalette, isPrimary: isSelected);
             tabButton.Click += OnModuleTabClick;
