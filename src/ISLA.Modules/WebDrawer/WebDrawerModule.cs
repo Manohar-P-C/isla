@@ -212,16 +212,23 @@ public sealed class WebDrawerModule : IIslaModule, IDisposable
                     string target = parts[1].Trim();
                     if (!string.IsNullOrWhiteSpace(target))
                     {
-                        AppShortcutItem item = new(
-                            Guid.NewGuid().ToString("N")[..12],
-                            safeName,
-                            target,
-                            _shortcuts.Count,
-                            _timeProvider.GetUtcNow());
-                        _shortcuts.Add(item);
-                        await _store.SaveShortcutAsync(item, cancellationToken).ConfigureAwait(false);
-                        await PublishDockStateLockedAsync(cancellationToken).ConfigureAwait(false);
-                        _statusMessage = string.Create(CultureInfo.InvariantCulture, $"Added shortcut '{safeName}'.");
+                        if (_shortcuts.Any(s => string.Equals(s.TargetPath, target, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            _statusMessage = string.Create(CultureInfo.InvariantCulture, $"Shortcut '{safeName}' already exists.");
+                        }
+                        else
+                        {
+                            AppShortcutItem item = new(
+                                Guid.NewGuid().ToString("N")[..12],
+                                safeName,
+                                target,
+                                _shortcuts.Count,
+                                _timeProvider.GetUtcNow());
+                            _shortcuts.Add(item);
+                            await _store.SaveShortcutAsync(item, cancellationToken).ConfigureAwait(false);
+                            await PublishDockStateLockedAsync(cancellationToken).ConfigureAwait(false);
+                            _statusMessage = string.Create(CultureInfo.InvariantCulture, $"Added shortcut '{safeName}'.");
+                        }
                     }
                 }
             }
@@ -276,6 +283,12 @@ public sealed class WebDrawerModule : IIslaModule, IDisposable
         }
 
         string safeTitle = WebDestinationValidator.SanitizeLabel(rawTitle, 32, new Uri(normalizedUrl).Host);
+        if (_destinations.Any(d => string.Equals(d.Url, normalizedUrl, StringComparison.OrdinalIgnoreCase)))
+        {
+            _statusMessage = string.Create(CultureInfo.InvariantCulture, $"'{safeTitle}' is already pinned.");
+            return;
+        }
+
         PinnedWebDestination dest = new(
             Guid.NewGuid().ToString("N")[..12],
             safeTitle,

@@ -56,7 +56,8 @@ public sealed class WebDrawerModuleTests : IDisposable
         Assert.Empty(pBad.Destinations);
         Assert.Contains("Blocked unsupported URL scheme", pBad.StatusMessage, StringComparison.Ordinal);
 
-        // Pin preset & custom external destination
+        // Pin preset (and verify duplicate preset click is deduplicated) & custom external destination
+        await module.HandleActionAsync("add-preset:github");
         await module.HandleActionAsync("add-preset:github");
         await module.HandleActionAsync("add-web:false|Docs|https://learn.microsoft.com");
         WebDrawerViewPayload pPinned = Assert.IsType<WebDrawerViewPayload>(module.GetSnapshot().DetailModel);

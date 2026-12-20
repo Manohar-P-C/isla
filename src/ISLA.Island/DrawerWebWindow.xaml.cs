@@ -59,9 +59,19 @@ public sealed partial class DrawerWebWindow : Window, IDisposable
             if (!_coreReady)
             {
                 await BrowserView.EnsureCoreWebView2Async();
+                if (BrowserView.CoreWebView2 is not null)
+                {
+                    BrowserView.NavigationCompleted += OnWebNavigationCompleted;
+                }
+
                 _coreReady = true;
             }
 
+            BrowserView.DefaultBackgroundColor = global::Windows.UI.Color.FromArgb(
+                palette.SurfaceBackground.A,
+                palette.SurfaceBackground.R,
+                palette.SurfaceBackground.G,
+                palette.SurfaceBackground.B);
             FallbackPanel.Visibility = Visibility.Collapsed;
             BrowserView.Visibility = Visibility.Visible;
             BrowserView.Source = new Uri(normalizedUrl);
@@ -105,6 +115,10 @@ public sealed partial class DrawerWebWindow : Window, IDisposable
         _disposed = true;
         _allowClose = true;
         AppWindow.Closing -= OnAppWindowClosing;
+        if (_coreReady)
+        {
+            BrowserView.NavigationCompleted -= OnWebNavigationCompleted;
+        }
         try { Close(); } catch { }
     }
 
@@ -132,11 +146,31 @@ public sealed partial class DrawerWebWindow : Window, IDisposable
             return;
         }
 
-        int width = Math.Min(640, Math.Max(420, (int)(440 * monitor.ScaleFactor)));
+        // Leave clear breathing room to the right of the centered expanded Island on 1080p+/1200p+ displays.
+        int width = Math.Min(556, Math.Max(380, (int)(370 * monitor.ScaleFactor)));
         int height = Math.Min(monitor.WorkArea.Height - 80, (int)(580 * monitor.ScaleFactor));
-        int x = Math.Max(monitor.WorkArea.X + 16, monitor.WorkArea.X + monitor.WorkArea.Width - width - 24);
+        int x = Math.Max(monitor.WorkArea.X + 16, monitor.WorkArea.X + monitor.WorkArea.Width - width - 16);
         int y = monitor.WorkArea.Y + 48;
         AppWindow.MoveAndResize(new RectInt32(x, y, width, height));
+    }
+
+    private void OnWebNavigationCompleted(
+        Microsoft.UI.Xaml.Controls.WebView2 sender,
+        Microsoft.Web.WebView2.Core.CoreWebView2NavigationCompletedEventArgs args)
+    {
+        if (_disposed || args.IsSuccess)
+        {
+            return;
+        }
+
+        // Ignore user-initiated aborts when closing or switching URLs.
+        if (args.WebErrorStatus == Microsoft.Web.WebView2.Core.CoreWebView2WebErrorStatus.OperationCanceled)
+        {
+            return;
+        }
+
+        FallbackPanel.Visibility = Visibility.Visible;
+        FallbackText.Text = $"Could not display page inline ({args.WebErrorStatus}). Open safely in your default browser instead.";
     }
 
     private void OnBackClick(object sender, RoutedEventArgs e)
