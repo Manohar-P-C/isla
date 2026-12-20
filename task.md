@@ -154,15 +154,15 @@ acceptance checklist.
 
 ## Milestone 8 --- Phone companion / PC Deck
 
--   [ ] Define pairing flow and threat model.
--   [ ] Implement authenticated pairing.
--   [ ] Implement encrypted local communication.
--   [ ] Build companion PWA.
--   [ ] Implement remote media controls.
--   [ ] Implement authorized pointer and keyboard controls.
--   [ ] Implement file transfer with confirmation and progress.
--   [ ] Add device revocation and connection status.
--   [ ] Test network changes, reconnects, and unauthorized clients.
+-   [x] Define pairing flow and threat model.
+-   [x] Implement authenticated pairing.
+-   [x] Implement encrypted local communication.
+-   [x] Build companion PWA.
+-   [x] Implement remote media controls.
+-   [x] Implement authorized pointer and keyboard controls.
+-   [x] Implement file transfer with confirmation and progress.
+-   [x] Add device revocation and connection status.
+-   [x] Test network changes, reconnects, and unauthorized clients.
 
 ## Milestone 9 --- AI-agent monitor and web drawer
 

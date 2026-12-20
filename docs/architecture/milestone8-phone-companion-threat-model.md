@@ -49,3 +49,13 @@
    - Nonce (12 bytes): `[C|S][2][S|C]` ASCII prefix (`"C2S\0"` / `"S2C\0"`, 4 bytes) + little-endian `uint64 seq` (8 bytes).
    - AAD: UTF-8 of `"{deviceId}|{dir}|{seq}"`.
 6. Desktop maintains strict monotonic `rxSeq` and resets session keys on reconnect.
+
+## 4. Verification Summary (`v0.8.0`, Windows 11 x64)
+
+- **Server Opt-In Default**: `PhoneDeckSettingsModel.IsServerEnabled` defaults to `false` until the user explicitly opens Deck and clicks *Pair Phone* or *Start Server*, ensuring zero listening LAN sockets when unused.
+- **Cryptographic Interop Verified**:
+  - C# (`CompanionSessionCrypto`) & JS (`phone-companion/crypto.js`) verified against official RFC 7748 X25519 vectors.
+  - Pure-JS `AES-256-GCM` fallback verified byte-for-byte against native WebCrypto `crypto.subtle` and OpenSSL/Node `aes-256-gcm`.
+- **Live Desktop + PWA End-to-End Test Verified**:
+  - Embedded PWA served by `ISLA.exe v0.8.0` over both `http://` (`ws://`) and `https://` (`wss://` via `SslStream`) on the active LAN port.
+  - QR canvas + 6-digit single-use pairing code exchanged cleanly with live `crypto.js` client, displaying `Connected · E2EE Active`, per-device least-privilege scopes (`Media: On`, `Input: Off`, `Files: On`), `Revoke`, and `Accept`/`Reject` confirmation for `hello-from-phone.txt`.
