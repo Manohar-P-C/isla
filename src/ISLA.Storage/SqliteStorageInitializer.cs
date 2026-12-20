@@ -19,6 +19,7 @@ public sealed class SqliteStorageInitializer(StorageOptions options) : IIslaLife
     private const int EverydayModulesSchemaVersion = 3;
     private const int WidgetsAndNotificationsSchemaVersion = 4;
     private const int PhoneCompanionSchemaVersion = 5;
+    private const int AgentAndDrawerSchemaVersion = 6;
 
     public string Name => "Storage";
 
@@ -50,6 +51,7 @@ public sealed class SqliteStorageInitializer(StorageOptions options) : IIslaLife
         await ApplyMigrationV3Async(connection, cancellationToken).ConfigureAwait(false);
         await ApplyMigrationV4Async(connection, cancellationToken).ConfigureAwait(false);
         await ApplyMigrationV5Async(connection, cancellationToken).ConfigureAwait(false);
+        await ApplyMigrationV6Async(connection, cancellationToken).ConfigureAwait(false);
     }
 
     public Task ShutdownAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -287,6 +289,52 @@ public sealed class SqliteStorageInitializer(StorageOptions options) : IIslaLife
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    private static async Task ApplyMigrationV6Async(
+        SqliteConnection connection,
+        CancellationToken cancellationToken)
+    {
+        if (await IsMigrationAppliedAsync(connection, AgentAndDrawerSchemaVersion, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        await using SqliteTransaction transaction = connection.BeginTransaction();
+        await using SqliteCommand migrateCommand = connection.CreateCommand();
+        migrateCommand.Transaction = transaction;
+        migrateCommand.CommandText = """
+            CREATE TABLE IF NOT EXISTS agent_authorized_sources (
+                source_id TEXT PRIMARY KEY,
+                label TEXT NOT NULL,
+                target TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                is_enabled INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS web_destinations (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                url TEXT NOT NULL,
+                open_in_drawer INTEGER NOT NULL,
+                sort_order INTEGER NOT NULL,
+                created_utc TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS app_shortcuts (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                target_path TEXT NOT NULL,
+                slot_index INTEGER NOT NULL,
+                created_utc TEXT NOT NULL
+            );
+            INSERT INTO schema_migrations (version, name, applied_utc)
+            VALUES ($version, $name, $appliedUtc);
+            """;
+        migrateCommand.Parameters.AddWithValue("$version", AgentAndDrawerSchemaVersion);
+        migrateCommand.Parameters.AddWithValue("$name", "006_create_agent_and_drawer_tables");
+        migrateCommand.Parameters.AddWithValue("$appliedUtc", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        await migrateCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
 }
 
 /// <summary>
@@ -417,6 +465,8 @@ public static class StorageServiceCollectionExtensions
         services.AddSingleton<IWidgetsStore, SqliteWidgetsStore>();
         services.AddSingleton<INotificationsStore, SqliteNotificationsStore>();
         services.AddSingleton<IPhoneCompanionStore, SqlitePhoneCompanionStore>();
+        services.AddSingleton<IAgentMonitorStore, SqliteAgentMonitorStore>();
+        services.AddSingleton<IWebDrawerStore, SqliteWebDrawerStore>();
 
         return services;
     }
