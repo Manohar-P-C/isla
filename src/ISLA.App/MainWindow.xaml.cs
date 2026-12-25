@@ -39,6 +39,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private ReleaseInfo? _availableRelease;
     private string? _lastModulesRenderSignature;
+    private bool _appearanceEventsWired;
     private bool _suppressEvents;
     private bool _allowClose;
     private bool _disposed;
@@ -125,9 +126,9 @@ public sealed partial class MainWindow : Window, IDisposable
         SystemBackdrop = new MicaBackdrop();
 
         DisplayMonitorInfo? primary = _monitorService.GetTargetMonitor(null);
-        int maxWidth = primary is not null ? Math.Max(720, primary.WorkArea.Width - 40) : 880;
-        int maxHeight = primary is not null ? Math.Max(560, primary.WorkArea.Height - 40) : 860;
-        AppWindow.Resize(new SizeInt32(Math.Min(880, maxWidth), Math.Min(860, maxHeight)));
+        int maxWidth = primary is not null ? Math.Max(820, primary.WorkArea.Width - 40) : 1120;
+        int maxHeight = primary is not null ? Math.Max(580, primary.WorkArea.Height - 40) : 900;
+        AppWindow.Resize(new SizeInt32(Math.Min(1120, maxWidth), Math.Min(900, maxHeight)));
 
         string iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "isla.ico");
         if (File.Exists(iconPath))
@@ -176,6 +177,29 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             SelectSettingsSection(sectionKey);
         }
+    }
+
+    private void OnAppearanceSectionLoaded(object sender, RoutedEventArgs e)
+    {
+        SyncUiFromSettings(_settingsCoordinator.CurrentSettings);
+        if (_appearanceEventsWired)
+        {
+            return;
+        }
+
+        _appearanceEventsWired = true;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            SyncUiFromSettings(_settingsCoordinator.CurrentSettings);
+            SurfaceOpacitySlider.ValueChanged += OnSurfaceOpacityChanged;
+            HoverOpenDelaySlider.ValueChanged += OnHoverTimingsChanged;
+            HoverCloseDelaySlider.ValueChanged += OnHoverTimingsChanged;
+        });
     }
 
     private void SelectSettingsSection(string sectionKey)
