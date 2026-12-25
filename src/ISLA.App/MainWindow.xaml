@@ -5,7 +5,7 @@
     Title="ISLA">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="196" />
+            <ColumnDefinition Width="176" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
@@ -48,7 +48,7 @@
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Left"
                         Click="OnSettingsNavClick"
-                        Content="Appearance &amp; Rules"
+                        Content="Appearance"
                         Tag="appearance" />
                     <Button
                         x:Name="NavModulesButton"
@@ -77,7 +77,7 @@
 
         <!-- Focused Settings Content Pane -->
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-            <Grid Padding="24" MaxWidth="720">
+            <Grid Padding="24" MaxWidth="840">
                 <!-- 1. General: Island Shell, Display & Sign-In Startup -->
                 <StackPanel x:Name="GeneralSectionPanel" Spacing="16">
                     <Border
@@ -198,7 +198,7 @@
                 </StackPanel>
 
                 <!-- 2. Appearance, Hover Timing & Fullscreen Rules -->
-                <StackPanel x:Name="AppearanceSectionPanel" Spacing="16" Visibility="Collapsed">
+                <StackPanel x:Name="AppearanceSectionPanel" Loaded="OnAppearanceSectionLoaded" Spacing="16" Visibility="Collapsed">
                     <Border
                         Padding="18"
                         Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
@@ -233,8 +233,7 @@
                                         Maximum="100"
                                         Minimum="80"
                                         StepFrequency="1"
-                                        Value="95"
-                                        ValueChanged="OnSurfaceOpacityChanged" />
+                                        Value="95" />
                                 </StackPanel>
                             </Grid>
 
@@ -267,7 +266,7 @@
                                         Maximum="600"
                                         Minimum="0"
                                         StepFrequency="20"
-                                        ValueChanged="OnHoverTimingsChanged" />
+                                        Value="160" />
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="1" Spacing="2">
@@ -278,7 +277,7 @@
                                         Maximum="1000"
                                         Minimum="100"
                                         StepFrequency="20"
-                                        ValueChanged="OnHoverTimingsChanged" />
+                                        Value="280" />
                                 </StackPanel>
                             </Grid>
                         </StackPanel>

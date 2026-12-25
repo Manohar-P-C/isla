@@ -1,5 +1,12 @@
 # ISLA Release Notes
 
+## v1.1.0 — Consumer UX Declutter & Clean Categorized Settings
+
+### Highlights
+- **Uncluttered Island Launch & Chrome:** Launching `ISLA.exe` now starts cleanly into the floating Island / System Tray (matching NotchPixel / Typiq behavior); pass `--settings` or click **Settings** in the Island or tray menu to open Settings. Stripped version strings (`v1.x.x`), static keybinding hints, redundant monitor metadata lines, and `EMPTY` badges from the Island card.
+- **Removed Developer Scaffolds & Hardcoded Presets:** Removed the `Status` developer test-fixture tab (`SampleCompanionModule`) from production startup, removed manual `Sample` / `Write Sample` buttons from Agents and Performance toolbars, removed hardcoded website/city preset chips in Drawer and World Clock (replacing World Clock presets with custom City + time-zone input), and set specialized modules (`Perf`, `Deck`, `Agents`, `Drawer`) opt-in by default (`EnabledByDefault = false`) so fresh installs present 6 clean everyday tabs without horizontal clipping.
+- **4-Tab Categorized Settings Window:** Reorganized `MainWindow` into a clean sidebar (`General`, `Appearance`, `Modules`, `Updates & Logs`), widened controls to `1120x900` to eliminate dropdown truncation, wrapped Agent Monitor policy chips cleanly, and deferred hidden `Slider.ValueChanged` binding until section load so persisted hover delays (`HoverOpenDelayMs`, `HoverCloseDelayMs`) and `SurfaceOpacity` never reset on tab switches.
+
 ## v1.0.0 — Release Readiness, Settings Completion, Update Channels & Privacy-Safe Diagnostics
 
 ### Highlights
