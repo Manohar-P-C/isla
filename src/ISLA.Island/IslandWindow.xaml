@@ -66,7 +66,7 @@
                         VerticalAlignment="Center"
                         Foreground="#94A3B8"
                         Style="{StaticResource IslaCaptionTextStyle}"
-                        Text="v0.3.0" />
+                        Visibility="Collapsed" />
 
                     <ProgressBar
                         x:Name="CompactLoadingBar"
@@ -104,22 +104,13 @@
                             Grid.Column="0"
                             VerticalAlignment="Center" />
 
-                        <StackPanel
+                        <TextBlock
+                            x:Name="ExpandedBrandText"
                             Grid.Column="1"
                             VerticalAlignment="Center"
-                            Orientation="Horizontal"
-                            Spacing="8">
-                            <TextBlock
-                                x:Name="ExpandedBrandText"
-                                Foreground="#F8FAFC"
-                                Style="{StaticResource IslaHeadlineTextStyle}"
-                                Text="ISLA" />
-                            <TextBlock
-                                x:Name="ExpandedVersionText"
-                                VerticalAlignment="Center"
-                                Foreground="#94A3B8"
-                                Style="{StaticResource IslaCaptionTextStyle}" />
-                        </StackPanel>
+                            Foreground="#F8FAFC"
+                            Style="{StaticResource IslaHeadlineTextStyle}"
+                            Text="ISLA" />
 
                         <Button
                             x:Name="PinButton"
@@ -174,25 +165,20 @@
                             </Grid.RowDefinitions>
 
                             <StackPanel
+                                x:Name="InnerHeaderStack"
                                 Grid.Row="0"
                                 VerticalAlignment="Top"
                                 Spacing="5">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Border
-                                        x:Name="ModuleStateBadgeBorder"
-                                        Padding="6,2"
-                                        CornerRadius="6"
-                                        Visibility="Collapsed">
-                                        <TextBlock
-                                            x:Name="ModuleStateBadgeText"
-                                            Style="{StaticResource IslaCaptionTextStyle}" />
-                                    </Border>
+                                <Border
+                                    x:Name="ModuleStateBadgeBorder"
+                                    HorizontalAlignment="Left"
+                                    Padding="6,2"
+                                    CornerRadius="6"
+                                    Visibility="Collapsed">
                                     <TextBlock
-                                        x:Name="DisplayMetaText"
-                                        VerticalAlignment="Center"
-                                        Foreground="#94A3B8"
+                                        x:Name="ModuleStateBadgeText"
                                         Style="{StaticResource IslaCaptionTextStyle}" />
-                                </StackPanel>
+                                </Border>
 
                                 <TextBlock
                                     x:Name="ExpandedHeadlineText"
@@ -256,14 +242,6 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-
-                        <TextBlock
-                            x:Name="ExpandedHintText"
-                            Grid.Column="0"
-                            VerticalAlignment="Center"
-                            Foreground="#94A3B8"
-                            Style="{StaticResource IslaCaptionTextStyle}"
-                            Text="Ctrl+Alt+I toggle • Esc dismiss" />
 
                         <Button
                             x:Name="SwitchModeButton"

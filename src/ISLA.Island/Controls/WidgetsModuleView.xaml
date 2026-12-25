@@ -68,8 +68,8 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBox x:Name="ClockLabelBox" Grid.Column="0" FontSize="11" GotFocus="OnInputPointerPressed" PlaceholderText="City label" />
-                    <TextBox x:Name="ClockZoneBox" Grid.Column="1" FontSize="11" GotFocus="OnInputPointerPressed" PlaceholderText="Time zone (e.g. Asia/Tokyo)" />
+                    <TextBox x:Name="ClockLabelBox" Grid.Column="0" FontSize="11" PlaceholderText="City label" PointerPressed="OnInputPointerPressed" />
+                    <TextBox x:Name="ClockZoneBox" Grid.Column="1" FontSize="11" PlaceholderText="Time zone (e.g. Asia/Tokyo)" PointerPressed="OnInputPointerPressed" />
                     <Button x:Name="AddClockButton" Grid.Column="2" Click="OnAddClockClick" Content="+ Add" Style="{StaticResource IslaActionChipButtonStyle}" />
                 </Grid>
 

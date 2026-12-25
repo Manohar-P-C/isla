@@ -171,8 +171,8 @@ public sealed partial class IslandWindow : Window, IDisposable
 
         Closed += OnWindowClosed;
 
-        CompactBadgeText.Text = $"v{_appInfo.VersionText}";
-        ExpandedVersionText.Text = $"v{_appInfo.VersionText}";
+        CompactBadgeText.Text = string.Empty;
+        CompactBadgeText.Visibility = Visibility.Collapsed;
 
         ApplyThemePalette();
         SyncStateFromActiveModule();
@@ -465,13 +465,10 @@ public sealed partial class IslandWindow : Window, IDisposable
         CompactLoadingBar.Foreground = accentBrush;
 
         ExpandedBrandText.Foreground = primaryText;
-        ExpandedVersionText.Foreground = mutedText;
         ExpandedInnerCard.Background = IslandThemeResources.ToBrush(palette.ElevatedCardBackground);
         ExpandedHeadlineText.Foreground = primaryText;
         ExpandedDetailText.Foreground = secondaryText;
-        DisplayMetaText.Foreground = mutedText;
         RemediationHintText.Foreground = mutedText;
-        ExpandedHintText.Foreground = mutedText;
         ExpandedLoadingBar.Foreground = accentBrush;
 
         IslandThemeResources.ApplyControlButtonTheme(PinButton, palette, isPrimary: false);
@@ -496,7 +493,6 @@ public sealed partial class IslandWindow : Window, IDisposable
         UpdateStatusDecorations(snapshot);
 
         CompactLabelText.Text = snapshot.CompactLabel;
-        DisplayMetaText.Text = $"{targetMonitor.FriendlyLabel} • {(_settings.PlacementMode == IslandPlacementMode.TopEdgeNotch ? "Notch" : "Floating")}";
 
         UpdateModulePresentationUi();
 
@@ -511,6 +507,7 @@ public sealed partial class IslandWindow : Window, IDisposable
         ModulePresentationSnapshot? mod = _activeModuleSnapshot;
         if (_hasHostStatusOverride || mod is null)
         {
+            InnerHeaderStack.Visibility = Visibility.Visible;
             ExpandedHeadlineText.Text = _renderedSnapshot.CompactLabel;
             ExpandedHeadlineText.Visibility = Visibility.Visible;
             ExpandedDetailText.Visibility = Visibility.Visible;
@@ -534,7 +531,6 @@ public sealed partial class IslandWindow : Window, IDisposable
         string? badgeLabel = mod.StateKind switch
         {
             ModuleStateKind.Loading => "LOADING",
-            ModuleStateKind.Empty => "EMPTY",
             ModuleStateKind.PermissionRequired => "PERMISSION",
             ModuleStateKind.Error => "ERROR",
             ModuleStateKind.Unavailable => "DISABLED",
@@ -571,6 +567,12 @@ public sealed partial class IslandWindow : Window, IDisposable
         {
             RemediationHintText.Visibility = Visibility.Collapsed;
         }
+
+        bool showHeader = badgeLabel is not null
+            || ExpandedHeadlineText.Visibility == Visibility.Visible
+            || ExpandedDetailText.Visibility == Visibility.Visible
+            || RemediationHintText.Visibility == Visibility.Visible;
+        InnerHeaderStack.Visibility = showHeader ? Visibility.Visible : Visibility.Collapsed;
 
         bool hasPrimary = !string.IsNullOrWhiteSpace(mod.PrimaryActionId) && !string.IsNullOrWhiteSpace(mod.PrimaryActionLabel);
         bool hasSecondary = !string.IsNullOrWhiteSpace(mod.SecondaryActionId) && !string.IsNullOrWhiteSpace(mod.SecondaryActionLabel);
