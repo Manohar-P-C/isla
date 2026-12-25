@@ -3,396 +3,472 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="ISLA">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <Grid Padding="24" RowSpacing="16" MaxWidth="740">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="196" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Row="0" Spacing="4">
-                <TextBlock
-                    x:Name="HeaderTitleText"
-                    Style="{StaticResource TitleLargeTextBlockStyle}"
-                    Text="ISLA" />
-                <TextBlock
-                    x:Name="SubtitleText"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Style="{StaticResource BodyTextBlockStyle}" />
-            </StackPanel>
+        <!-- Category Navigation Sidebar -->
+        <Border
+            Grid.Column="0"
+            Padding="14,18"
+            Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="0,0,1,0">
+            <Grid RowSpacing="16">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-            <Border
-                Grid.Row="1"
-                Padding="18"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="8">
-                <StackPanel Spacing="12">
-                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Island Shell &amp; Display" />
+                <StackPanel Grid.Row="0" Spacing="2" Padding="4,0">
+                    <TextBlock
+                        x:Name="HeaderTitleText"
+                        Style="{StaticResource TitleTextBlockStyle}"
+                        Text="ISLA" />
+                    <TextBlock
+                        x:Name="SubtitleText"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
 
-                    <ToggleSwitch
-                        x:Name="ShowIslandToggle"
-                        Header="Show floating island"
-                        Toggled="OnShellToggleChanged" />
-
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <ComboBox
-                            x:Name="PlacementModeCombo"
-                            Grid.Column="0"
-                            HorizontalAlignment="Stretch"
-                            Header="Placement Style"
-                            SelectionChanged="OnPlacementModeChanged">
-                            <ComboBoxItem Content="Floating Island" Tag="Floating" />
-                            <ComboBoxItem Content="Top-Edge Notch" Tag="TopEdgeNotch" />
-                        </ComboBox>
-
-                        <ComboBox
-                            x:Name="DisplayMonitorCombo"
-                            Grid.Column="1"
-                            HorizontalAlignment="Stretch"
-                            Header="Target Display"
-                            SelectionChanged="OnDisplayMonitorChanged" />
-                    </Grid>
-
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Grid.Column="0" Spacing="2">
-                            <TextBlock x:Name="HorizontalOffsetLabel" Style="{StaticResource BodyTextBlockStyle}" />
-                            <Slider
-                                x:Name="HorizontalOffsetSlider"
-                                Maximum="400"
-                                Minimum="-400"
-                                StepFrequency="4"
-                                ValueChanged="OnOffsetsSliderChanged" />
-                        </StackPanel>
-
-                        <StackPanel Grid.Column="1" Spacing="2">
-                            <TextBlock x:Name="TopOffsetLabel" Style="{StaticResource BodyTextBlockStyle}" />
-                            <Slider
-                                x:Name="TopOffsetSlider"
-                                Maximum="48"
-                                Minimum="0"
-                                StepFrequency="2"
-                                ValueChanged="OnOffsetsSliderChanged" />
-                        </StackPanel>
-                    </Grid>
-
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <ComboBox
-                            x:Name="FullscreenBehaviorCombo"
-                            Grid.Column="0"
-                            HorizontalAlignment="Stretch"
-                            Header="Fullscreen Apps"
-                            SelectionChanged="OnFullscreenBehaviorChanged">
-                            <ComboBoxItem Content="Hide in Fullscreen" Tag="Hide" />
-                            <ComboBoxItem Content="Keep Compact Strip" Tag="KeepCompact" />
-                            <ComboBoxItem Content="Keep Visible" Tag="KeepVisible" />
-                        </ComboBox>
-
-                        <ComboBox
-                            x:Name="IslandSizeCombo"
-                            Grid.Column="1"
-                            HorizontalAlignment="Stretch"
-                            Header="Island Size"
-                            SelectionChanged="OnIslandSizeChanged">
-                            <ComboBoxItem Content="Compact (90%)" Tag="Compact" />
-                            <ComboBoxItem Content="Standard (100%)" Tag="Standard" />
-                            <ComboBoxItem Content="Large (112%)" Tag="Large" />
-                        </ComboBox>
-                    </Grid>
-
+                <StackPanel Grid.Row="1" Spacing="6">
                     <Button
+                        x:Name="NavGeneralButton"
                         HorizontalAlignment="Stretch"
-                        Click="OnToggleIslandPreviewClick"
-                        Content="Toggle Island (Ctrl+Alt+I)" />
+                        HorizontalContentAlignment="Left"
+                        Click="OnSettingsNavClick"
+                        Content="General"
+                        Tag="general" />
+                    <Button
+                        x:Name="NavAppearanceButton"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Left"
+                        Click="OnSettingsNavClick"
+                        Content="Appearance &amp; Rules"
+                        Tag="appearance" />
+                    <Button
+                        x:Name="NavModulesButton"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Left"
+                        Click="OnSettingsNavClick"
+                        Content="Modules"
+                        Tag="modules" />
+                    <Button
+                        x:Name="NavUpdatesButton"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Left"
+                        Click="OnSettingsNavClick"
+                        Content="Updates &amp; Logs"
+                        Tag="updates" />
+                </StackPanel>
 
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
+                <Button
+                    x:Name="ExitIslaButton"
+                    Grid.Row="2"
+                    HorizontalAlignment="Stretch"
+                    Click="OnExitIslaClick"
+                    Content="Exit ISLA" />
+            </Grid>
+        </Border>
 
-                        <StackPanel Grid.Column="0" Spacing="2">
-                            <TextBlock x:Name="HoverOpenDelayLabel" Style="{StaticResource BodyTextBlockStyle}" />
-                            <Slider
-                                x:Name="HoverOpenDelaySlider"
-                                AutomationProperties.Name="Hover expand delay in milliseconds"
-                                Maximum="600"
-                                Minimum="0"
-                                StepFrequency="20"
-                                ValueChanged="OnHoverTimingsChanged" />
+        <!-- Focused Settings Content Pane -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <Grid Padding="24" MaxWidth="720">
+                <!-- 1. General: Island Shell, Display & Sign-In Startup -->
+                <StackPanel x:Name="GeneralSectionPanel" Spacing="16">
+                    <Border
+                        Padding="18"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <StackPanel Spacing="12">
+                            <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Island Shell &amp; Display" />
+
+                            <ToggleSwitch
+                                x:Name="ShowIslandToggle"
+                                Header="Show floating island"
+                                Toggled="OnShellToggleChanged" />
+
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <ComboBox
+                                    x:Name="PlacementModeCombo"
+                                    Grid.Column="0"
+                                    HorizontalAlignment="Stretch"
+                                    Header="Placement Style"
+                                    SelectionChanged="OnPlacementModeChanged">
+                                    <ComboBoxItem Content="Floating Island" Tag="Floating" />
+                                    <ComboBoxItem Content="Top-Edge Notch" Tag="TopEdgeNotch" />
+                                </ComboBox>
+
+                                <ComboBox
+                                    x:Name="DisplayMonitorCombo"
+                                    Grid.Column="1"
+                                    HorizontalAlignment="Stretch"
+                                    Header="Target Display"
+                                    SelectionChanged="OnDisplayMonitorChanged" />
+                            </Grid>
+
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" Spacing="2">
+                                    <TextBlock x:Name="HorizontalOffsetLabel" Style="{StaticResource BodyTextBlockStyle}" />
+                                    <Slider
+                                        x:Name="HorizontalOffsetSlider"
+                                        Maximum="400"
+                                        Minimum="-400"
+                                        StepFrequency="4"
+                                        ValueChanged="OnOffsetsSliderChanged" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock x:Name="TopOffsetLabel" Style="{StaticResource BodyTextBlockStyle}" />
+                                    <Slider
+                                        x:Name="TopOffsetSlider"
+                                        Maximum="48"
+                                        Minimum="0"
+                                        StepFrequency="2"
+                                        ValueChanged="OnOffsetsSliderChanged" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <ComboBox
+                                    x:Name="IslandSizeCombo"
+                                    Grid.Column="0"
+                                    HorizontalAlignment="Stretch"
+                                    Header="Island Size"
+                                    SelectionChanged="OnIslandSizeChanged">
+                                    <ComboBoxItem Content="Compact (90%)" Tag="Compact" />
+                                    <ComboBoxItem Content="Standard (100%)" Tag="Standard" />
+                                    <ComboBoxItem Content="Large (112%)" Tag="Large" />
+                                </ComboBox>
+
+                                <Button
+                                    Grid.Column="1"
+                                    HorizontalAlignment="Stretch"
+                                    VerticalAlignment="Bottom"
+                                    Click="OnToggleIslandPreviewClick"
+                                    Content="Toggle Island (Ctrl+Alt+I)" />
+                            </Grid>
                         </StackPanel>
+                    </Border>
 
-                        <StackPanel Grid.Column="1" Spacing="2">
-                            <TextBlock x:Name="HoverCloseDelayLabel" Style="{StaticResource BodyTextBlockStyle}" />
-                            <Slider
-                                x:Name="HoverCloseDelaySlider"
-                                AutomationProperties.Name="Hover collapse delay in milliseconds"
-                                Maximum="1000"
-                                Minimum="100"
-                                StepFrequency="20"
-                                ValueChanged="OnHoverTimingsChanged" />
+                    <Border
+                        Padding="18"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <StackPanel Spacing="12">
+                            <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Windows Sign-In" />
+                            <ToggleSwitch
+                                x:Name="LaunchAtStartupToggle"
+                                Header="Launch ISLA automatically when signing in to Windows"
+                                Toggled="OnLaunchAtStartupToggled" />
+                            <ToggleSwitch
+                                x:Name="StartMinimizedToggle"
+                                Header="Start silently without opening Settings"
+                                Toggled="OnStartMinimizedToggled" />
+                            <TextBlock
+                                x:Name="StartupNoteText"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                TextWrapping="Wrap" />
                         </StackPanel>
-                    </Grid>
+                    </Border>
+                </StackPanel>
 
-                    <ToggleSwitch
-                        x:Name="HoverToExpandToggle"
-                        Header="Expand island on pointer hover"
-                        Toggled="OnShellToggleChanged" />
+                <!-- 2. Appearance, Hover Timing & Fullscreen Rules -->
+                <StackPanel x:Name="AppearanceSectionPanel" Spacing="16" Visibility="Collapsed">
+                    <Border
+                        Padding="18"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <StackPanel Spacing="12">
+                            <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Theme &amp; Motion" />
 
-                    <ToggleSwitch
-                        x:Name="AutoHideToggle"
-                        Header="Keep hidden until pointer rests on top screen edge"
-                        Toggled="OnShellToggleChanged" />
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
 
-                    <ToggleSwitch
-                        x:Name="ReducedMotionToggle"
-                        Header="Reduced motion animations"
-                        Toggled="OnShellToggleChanged" />
+                                <ComboBox
+                                    x:Name="ThemePresetCombo"
+                                    Grid.Column="0"
+                                    HorizontalAlignment="Stretch"
+                                    Header="Theme Preset"
+                                    SelectionChanged="OnThemePresetChanged">
+                                    <ComboBoxItem Content="Obsidian Dark" Tag="ObsidianDark" />
+                                    <ComboBoxItem Content="Midnight Glass" Tag="MidnightGlass" />
+                                    <ComboBoxItem Content="Slate Frosted" Tag="SlateFrosted" />
+                                    <ComboBoxItem Content="High Contrast" Tag="HighContrast" />
+                                </ComboBox>
 
-                    <StackPanel Spacing="8" Margin="0,4,0,0">
-                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Per-App Overlay Suppression Rules" />
-                        <TextBlock
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            Text="Override fullscreen island behavior by process name (without .exe, e.g. valorant or obs64). Protected anti-cheat processes remain non-injected."
-                            TextWrapping="Wrap" />
-                        <Grid ColumnSpacing="8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="160" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBox
-                                x:Name="OverlayRuleProcessBox"
-                                Grid.Column="0"
-                                PlaceholderText="Process stem (e.g. valorant)" />
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock x:Name="SurfaceOpacityLabel" Style="{StaticResource BodyTextBlockStyle}" />
+                                    <Slider
+                                        x:Name="SurfaceOpacitySlider"
+                                        Maximum="100"
+                                        Minimum="80"
+                                        StepFrequency="1"
+                                        Value="95"
+                                        ValueChanged="OnSurfaceOpacityChanged" />
+                                </StackPanel>
+                            </Grid>
+
+                            <ToggleSwitch
+                                x:Name="HoverToExpandToggle"
+                                Header="Expand island on pointer hover"
+                                Toggled="OnShellToggleChanged" />
+
+                            <ToggleSwitch
+                                x:Name="AutoHideToggle"
+                                Header="Keep hidden until pointer rests on top screen edge"
+                                Toggled="OnShellToggleChanged" />
+
+                            <ToggleSwitch
+                                x:Name="ReducedMotionToggle"
+                                Header="Reduced motion animations"
+                                Toggled="OnShellToggleChanged" />
+
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" Spacing="2">
+                                    <TextBlock x:Name="HoverOpenDelayLabel" Style="{StaticResource BodyTextBlockStyle}" />
+                                    <Slider
+                                        x:Name="HoverOpenDelaySlider"
+                                        AutomationProperties.Name="Hover expand delay in milliseconds"
+                                        Maximum="600"
+                                        Minimum="0"
+                                        StepFrequency="20"
+                                        ValueChanged="OnHoverTimingsChanged" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock x:Name="HoverCloseDelayLabel" Style="{StaticResource BodyTextBlockStyle}" />
+                                    <Slider
+                                        x:Name="HoverCloseDelaySlider"
+                                        AutomationProperties.Name="Hover collapse delay in milliseconds"
+                                        Maximum="1000"
+                                        Minimum="100"
+                                        StepFrequency="20"
+                                        ValueChanged="OnHoverTimingsChanged" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border
+                        Padding="18"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <StackPanel Spacing="12">
+                            <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Fullscreen &amp; Per-App Rules" />
+
                             <ComboBox
-                                x:Name="OverlayRuleBehaviorCombo"
-                                Grid.Column="1"
+                                x:Name="FullscreenBehaviorCombo"
                                 HorizontalAlignment="Stretch"
-                                SelectedIndex="0">
-                                <ComboBoxItem Content="Hide in App" Tag="Hide" />
-                                <ComboBoxItem Content="Keep Compact" Tag="KeepCompact" />
+                                Header="Default Fullscreen Behavior"
+                                SelectionChanged="OnFullscreenBehaviorChanged">
+                                <ComboBoxItem Content="Hide in Fullscreen" Tag="Hide" />
+                                <ComboBoxItem Content="Keep Compact Strip" Tag="KeepCompact" />
                                 <ComboBoxItem Content="Keep Visible" Tag="KeepVisible" />
                             </ComboBox>
-                            <Button
-                                Grid.Column="2"
-                                Click="OnAddOverlayRuleClick"
-                                Content="Add Rule" />
-                        </Grid>
-                        <StackPanel x:Name="OverlayRulesListPanel" Spacing="6" />
-                    </StackPanel>
-                </StackPanel>
-            </Border>
 
-            <Border
-                Grid.Row="2"
-                Padding="18"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="8">
-                <StackPanel Spacing="12">
-                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Theme &amp; Appearance" />
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="Override island behavior by process name (without .exe, e.g. valorant or obs64). Protected anti-cheat processes remain untouched."
+                                TextWrapping="Wrap" />
 
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <ComboBox
-                            x:Name="ThemePresetCombo"
-                            Grid.Column="0"
-                            HorizontalAlignment="Stretch"
-                            Header="Theme Preset"
-                            SelectionChanged="OnThemePresetChanged">
-                            <ComboBoxItem Content="Obsidian Dark" Tag="ObsidianDark" />
-                            <ComboBoxItem Content="Midnight Glass" Tag="MidnightGlass" />
-                            <ComboBoxItem Content="Slate Frosted" Tag="SlateFrosted" />
-                            <ComboBoxItem Content="High Contrast" Tag="HighContrast" />
-                        </ComboBox>
-
-                        <StackPanel Grid.Column="1" Spacing="2">
-                            <TextBlock x:Name="SurfaceOpacityLabel" Style="{StaticResource BodyTextBlockStyle}" />
-                            <Slider
-                                x:Name="SurfaceOpacitySlider"
-                                Maximum="100"
-                                Minimum="80"
-                                StepFrequency="1"
-                                Value="95"
-                                ValueChanged="OnSurfaceOpacityChanged" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="156" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox
+                                    x:Name="OverlayRuleProcessBox"
+                                    Grid.Column="0"
+                                    PlaceholderText="Process stem (e.g. valorant)" />
+                                <ComboBox
+                                    x:Name="OverlayRuleBehaviorCombo"
+                                    Grid.Column="1"
+                                    HorizontalAlignment="Stretch"
+                                    SelectedIndex="0">
+                                    <ComboBoxItem Content="Hide in App" Tag="Hide" />
+                                    <ComboBoxItem Content="Keep Compact" Tag="KeepCompact" />
+                                    <ComboBoxItem Content="Keep Visible" Tag="KeepVisible" />
+                                </ComboBox>
+                                <Button
+                                    Grid.Column="2"
+                                    Click="OnAddOverlayRuleClick"
+                                    Content="Add Rule" />
+                            </Grid>
+                            <StackPanel x:Name="OverlayRulesListPanel" Spacing="6" />
                         </StackPanel>
-                    </Grid>
+                    </Border>
                 </StackPanel>
-            </Border>
 
-            <Border
-                Grid.Row="3"
-                Padding="18"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="8">
-                <StackPanel Spacing="12">
-                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Modules" />
-                    <TextBlock
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Text="Registered modules are isolated and persisted across restarts."
-                        TextWrapping="Wrap" />
-                    <StackPanel x:Name="ModulesListPanel" Spacing="10" />
+                <!-- 3. Modules Visibility, Order & Policies -->
+                <StackPanel x:Name="ModulesSectionPanel" Spacing="16" Visibility="Collapsed">
+                    <Border
+                        Padding="18"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <StackPanel Spacing="12">
+                            <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Modules" />
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="Enable everyday tabs, reorder tabs with ↑ / ↓, or opt in to Performance, Phone Deck, AI Agents, and Web Drawer."
+                                TextWrapping="Wrap" />
+                            <StackPanel x:Name="ModulesListPanel" Spacing="10" />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-            </Border>
 
-            <Border
-                Grid.Row="4"
-                Padding="18"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="8">
-                <StackPanel Spacing="12">
-                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="In-App Updates" />
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
+                <!-- 4. Updates & Privacy-Safe Diagnostics -->
+                <StackPanel x:Name="UpdatesSectionPanel" Spacing="16" Visibility="Collapsed">
+                    <Border
+                        Padding="18"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <StackPanel Spacing="12">
+                            <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="In-App Updates" />
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
 
-                        <ToggleSwitch
-                            x:Name="AutoCheckUpdatesToggle"
-                            Grid.Column="0"
-                            Header="Check updates automatically on launch"
-                            Toggled="OnUpdatePreferencesChanged" />
+                                <ToggleSwitch
+                                    x:Name="AutoCheckUpdatesToggle"
+                                    Grid.Column="0"
+                                    Header="Check updates automatically on launch"
+                                    Toggled="OnUpdatePreferencesChanged" />
 
-                        <ComboBox
-                            x:Name="UpdateChannelCombo"
-                            Grid.Column="1"
-                            HorizontalAlignment="Stretch"
-                            Header="Release Channel"
-                            SelectionChanged="OnUpdateChannelChanged">
-                            <ComboBoxItem Content="Stable Releases" Tag="Stable" />
-                            <ComboBoxItem Content="Beta (Pre-releases)" Tag="Beta" />
-                        </ComboBox>
-                    </Grid>
-                    <TextBlock
-                        x:Name="UpdateStatusText"
-                        Style="{StaticResource BodyTextBlockStyle}"
-                        TextWrapping="Wrap" />
-                    <ProgressBar
-                        x:Name="UpdateProgressBar"
-                        IsIndeterminate="False"
-                        Maximum="100"
-                        Minimum="0"
-                        Visibility="Collapsed" />
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <Button
-                            x:Name="CheckUpdatesButton"
-                            Click="OnCheckUpdatesClick"
-                            Content="Check for Updates" />
-                        <Button
-                            x:Name="InstallUpdateButton"
-                            Click="OnInstallUpdateClick"
-                            Content="Install Update &amp; Restart"
-                            Style="{StaticResource AccentButtonStyle}"
-                            Visibility="Collapsed" />
-                        <Button
-                            x:Name="OpenReleasePageButton"
-                            Click="OnOpenReleasePageClick"
-                            Content="Open Release Page"
-                            Visibility="Collapsed" />
-                    </StackPanel>
+                                <ComboBox
+                                    x:Name="UpdateChannelCombo"
+                                    Grid.Column="1"
+                                    HorizontalAlignment="Stretch"
+                                    Header="Release Channel"
+                                    SelectionChanged="OnUpdateChannelChanged">
+                                    <ComboBoxItem Content="Stable Releases" Tag="Stable" />
+                                    <ComboBoxItem Content="Beta (Pre-releases)" Tag="Beta" />
+                                </ComboBox>
+                            </Grid>
+                            <TextBlock
+                                x:Name="UpdateStatusText"
+                                Style="{StaticResource BodyTextBlockStyle}"
+                                TextWrapping="Wrap" />
+                            <ProgressBar
+                                x:Name="UpdateProgressBar"
+                                IsIndeterminate="False"
+                                Maximum="100"
+                                Minimum="0"
+                                Visibility="Collapsed" />
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Button
+                                    x:Name="CheckUpdatesButton"
+                                    Click="OnCheckUpdatesClick"
+                                    Content="Check for Updates" />
+                                <Button
+                                    x:Name="InstallUpdateButton"
+                                    Click="OnInstallUpdateClick"
+                                    Content="Install Update &amp; Restart"
+                                    Style="{StaticResource AccentButtonStyle}"
+                                    Visibility="Collapsed" />
+                                <Button
+                                    x:Name="OpenReleasePageButton"
+                                    Click="OnOpenReleasePageClick"
+                                    Content="Open Release Page"
+                                    Visibility="Collapsed" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border
+                        Padding="18"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <StackPanel Spacing="12">
+                            <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Diagnostics &amp; Recovery" />
+                            <Grid ColumnSpacing="10" RowSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Button
+                                    x:Name="ExportDiagnosticsButton"
+                                    Grid.Row="0"
+                                    Grid.Column="0"
+                                    HorizontalAlignment="Stretch"
+                                    Click="OnExportDiagnosticsClick"
+                                    Content="Export Diagnostics (.zip)" />
+                                <Button
+                                    x:Name="OpenLogsButton"
+                                    Grid.Row="0"
+                                    Grid.Column="1"
+                                    HorizontalAlignment="Stretch"
+                                    Click="OnOpenLogsClick"
+                                    Content="Open Logs Folder" />
+                                <Button
+                                    x:Name="ResetSettingsButton"
+                                    Grid.Row="1"
+                                    Grid.Column="0"
+                                    Grid.ColumnSpan="2"
+                                    HorizontalAlignment="Stretch"
+                                    Click="OnResetSettingsClick"
+                                    Content="Reset Settings" />
+                            </Grid>
+                            <TextBlock
+                                x:Name="DiagnosticsStatusText"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-            </Border>
-
-            <Border
-                Grid.Row="5"
-                Padding="18"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="8">
-                <StackPanel Spacing="12">
-                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Startup &amp; Diagnostics" />
-                    <ToggleSwitch
-                        x:Name="LaunchAtStartupToggle"
-                        Header="Launch ISLA automatically when signing in to Windows"
-                        Toggled="OnLaunchAtStartupToggled" />
-                    <ToggleSwitch
-                        x:Name="StartMinimizedToggle"
-                        Header="Start minimized to system tray at sign-in"
-                        Toggled="OnStartMinimizedToggled" />
-                    <TextBlock
-                        x:Name="StartupNoteText"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        TextWrapping="Wrap" />
-                    <Grid ColumnSpacing="10" RowSpacing="10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <Button
-                            x:Name="ExportDiagnosticsButton"
-                            Grid.Row="0"
-                            Grid.Column="0"
-                            HorizontalAlignment="Stretch"
-                            Click="OnExportDiagnosticsClick"
-                            Content="Export Diagnostics (.zip)" />
-                        <Button
-                            x:Name="OpenLogsButton"
-                            Grid.Row="0"
-                            Grid.Column="1"
-                            HorizontalAlignment="Stretch"
-                            Click="OnOpenLogsClick"
-                            Content="Open Logs Folder" />
-                        <Button
-                            x:Name="ResetSettingsButton"
-                            Grid.Row="1"
-                            Grid.Column="0"
-                            HorizontalAlignment="Stretch"
-                            Click="OnResetSettingsClick"
-                            Content="Reset Settings" />
-                        <Button
-                            x:Name="ExitIslaButton"
-                            Grid.Row="1"
-                            Grid.Column="1"
-                            HorizontalAlignment="Stretch"
-                            Click="OnExitIslaClick"
-                            Content="Exit ISLA" />
-                    </Grid>
-                    <TextBlock
-                        x:Name="DiagnosticsStatusText"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        TextWrapping="Wrap" />
-                </StackPanel>
-            </Border>
-        </Grid>
-    </ScrollViewer>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
 </Window>

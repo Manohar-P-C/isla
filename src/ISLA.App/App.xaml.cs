@@ -1,7 +1,6 @@
 using ISLA.Core;
 using ISLA.Core.Hosting;
 using ISLA.Core.Island;
-using ISLA.Core.Modules;
 using ISLA.Core.Settings;
 using ISLA.Island;
 using ISLA.Modules;

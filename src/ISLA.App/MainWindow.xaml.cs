@@ -139,10 +139,10 @@ public sealed partial class MainWindow : Window, IDisposable
     private void PopulateInitialState()
     {
         string mode = WindowsUpdateInstaller.SupportsAutomaticMsiUpgrade()
-            ? "Installed desktop app (in-app updates ready)"
-            : "Development / portable execution";
+            ? "Desktop App"
+            : "Portable Build";
 
-        SubtitleText.Text = $"Version v{_appInfo.VersionText}  •  {mode}";
+        SubtitleText.Text = $"v{_appInfo.VersionText}  •  {mode}";
         UpdateStatusText.Text = _settingsCoordinator.CurrentSettings.AutoCheckUpdates
             ? $"Installed version: v{_appInfo.VersionText} ({_settingsCoordinator.CurrentSettings.UpdateChannel} channel). Automatic checks enabled."
             : $"Installed version: v{_appInfo.VersionText} ({_settingsCoordinator.CurrentSettings.UpdateChannel} channel). Automatic checks paused.";
@@ -150,6 +150,7 @@ public sealed partial class MainWindow : Window, IDisposable
         RefreshMonitorOptions();
         SyncUiFromSettings(_settingsCoordinator.CurrentSettings);
         RefreshModulesList();
+        SelectSettingsSection("general");
 
         string? packagedExe = WindowsUpdateInstaller.ResolvePackagedExecutable();
         _suppressEvents = true;
@@ -161,11 +162,44 @@ public sealed partial class MainWindow : Window, IDisposable
             StartupNoteText.Text = LaunchAtStartupToggle.IsEnabled
                 ? $"Requires explicit confirmation. Registers HKCU\\...\\Run\\ISLA for {packagedExe}"
                 : "Startup registration becomes active when running from installed ISLA.exe.";
-            DiagnosticsStatusText.Text = WindowsEnvironmentInfo.DescribeEnvironment();
+            DiagnosticsStatusText.Text = "Exported bundles include redacted logs, preferences, and schema migration history while excluding raw databases, clipboard data, and companion certificates.";
         }
         finally
         {
             _suppressEvents = false;
+        }
+    }
+
+    private void OnSettingsNavClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string sectionKey })
+        {
+            SelectSettingsSection(sectionKey);
+        }
+    }
+
+    private void SelectSettingsSection(string sectionKey)
+    {
+        GeneralSectionPanel.Visibility = sectionKey == "general" ? Visibility.Visible : Visibility.Collapsed;
+        AppearanceSectionPanel.Visibility = sectionKey == "appearance" ? Visibility.Visible : Visibility.Collapsed;
+        ModulesSectionPanel.Visibility = sectionKey == "modules" ? Visibility.Visible : Visibility.Collapsed;
+        UpdatesSectionPanel.Visibility = sectionKey == "updates" ? Visibility.Visible : Visibility.Collapsed;
+
+        ApplyNavButtonState(NavGeneralButton, sectionKey == "general");
+        ApplyNavButtonState(NavAppearanceButton, sectionKey == "appearance");
+        ApplyNavButtonState(NavModulesButton, sectionKey == "modules");
+        ApplyNavButtonState(NavUpdatesButton, sectionKey == "updates");
+    }
+
+    private static void ApplyNavButtonState(Button button, bool isSelected)
+    {
+        if (isSelected)
+        {
+            button.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
+        }
+        else
+        {
+            button.ClearValue(FrameworkElement.StyleProperty);
         }
     }
 
@@ -631,24 +665,27 @@ public sealed partial class MainWindow : Window, IDisposable
         };
         body.Children.Add(heading);
 
-        StackPanel controlsRow = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
-        controlsRow.Children.Add(BuildModulePolicyButton(
+        StackPanel controlsRow1 = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+        controlsRow1.Children.Add(BuildModulePolicyButton(
             moduleId,
             agents.IsWebhookEnabled ? "Stop Loopback Webhook" : "Start Loopback Webhook",
             "toggle-webhook"));
-        controlsRow.Children.Add(BuildModulePolicyButton(
+        controlsRow1.Children.Add(BuildModulePolicyButton(
             moduleId,
             agents.EnableProcessHints ? "Process Hints: On" : "Process Hints: Off",
             "toggle-process-hints"));
-        controlsRow.Children.Add(BuildModulePolicyButton(
+        body.Children.Add(controlsRow1);
+
+        StackPanel controlsRow2 = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+        controlsRow2.Children.Add(BuildModulePolicyButton(
             moduleId,
             agents.StaleThresholdSeconds == 300 ? "Stale: 5m (Active)" : "Stale: 5m",
             "stale:300"));
-        controlsRow.Children.Add(BuildModulePolicyButton(
+        controlsRow2.Children.Add(BuildModulePolicyButton(
             moduleId,
             agents.StaleThresholdSeconds == 60 ? "Stale: 1m (Active)" : "Stale: 1m",
             "stale:60"));
-        body.Children.Add(controlsRow);
+        body.Children.Add(controlsRow2);
 
         return WrapSettingsSubCard(body);
     }
