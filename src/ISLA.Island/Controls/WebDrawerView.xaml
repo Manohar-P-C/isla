@@ -14,7 +14,6 @@
     <Grid RowSpacing="6">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -32,14 +31,7 @@
             <Button x:Name="QuickDockButton" Grid.Column="3" Click="OnActionTagClick" Content="Quick Dock: Off" Style="{StaticResource IslaActionChipButtonStyle}" Tag="toggle-dock" />
         </Grid>
 
-        <!-- Presets / Quick Add Bar -->
-        <StackPanel x:Name="PresetsStrip" Grid.Row="1" Orientation="Horizontal" Spacing="4">
-            <Button x:Name="PresetGitHubButton" Click="OnActionTagClick" Content="+ GitHub" Style="{StaticResource IslaActionChipButtonStyle}" Tag="add-preset:github" />
-            <Button x:Name="PresetChatGptButton" Click="OnActionTagClick" Content="+ ChatGPT" Style="{StaticResource IslaActionChipButtonStyle}" Tag="add-preset:chatgpt" />
-            <Button x:Name="PresetClaudeButton" Click="OnActionTagClick" Content="+ Claude" Style="{StaticResource IslaActionChipButtonStyle}" Tag="add-preset:claude" />
-        </StackPanel>
-
-        <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="6" Padding="0,0,4,0">
                 <!-- Pinned Web Sites Panel -->
                 <StackPanel x:Name="WebPanel" Spacing="5">

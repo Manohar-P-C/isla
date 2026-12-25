@@ -42,7 +42,6 @@ public sealed partial class WebDrawerView : UserControl
 
         bool isWebTab = _activeSubTab == "web";
         WebPanel.Visibility = isWebTab ? Visibility.Visible : Visibility.Collapsed;
-        PresetsStrip.Visibility = isWebTab ? Visibility.Visible : Visibility.Collapsed;
         AppsPanel.Visibility = isWebTab ? Visibility.Collapsed : Visibility.Visible;
 
         IslandThemeResources.ApplyControlButtonTheme(WebTabButton, palette, isPrimary: isWebTab);
@@ -51,9 +50,6 @@ public sealed partial class WebDrawerView : UserControl
         QuickDockButton.Content = payload.IsBottomDockEnabled ? "Quick Dock: On" : "Quick Dock: Off";
         IslandThemeResources.ApplyControlButtonTheme(QuickDockButton, palette, isPrimary: payload.IsBottomDockEnabled);
 
-        IslandThemeResources.ApplyControlButtonTheme(PresetGitHubButton, palette, isPrimary: false);
-        IslandThemeResources.ApplyControlButtonTheme(PresetChatGptButton, palette, isPrimary: false);
-        IslandThemeResources.ApplyControlButtonTheme(PresetClaudeButton, palette, isPrimary: false);
         IslandThemeResources.ApplyControlButtonTheme(PinWebButton, palette, isPrimary: false);
         IslandThemeResources.ApplyControlButtonTheme(AddShortcutButton, palette, isPrimary: false);
 
@@ -62,7 +58,7 @@ public sealed partial class WebDrawerView : UserControl
         DestinationsStack.Children.Clear();
         if (payload.Destinations.Count == 0)
         {
-            DestinationsStack.Children.Add(BuildEmptyCard("No pinned sites yet. Click '+ GitHub' above or paste any https:// URL to pin in Drawer.", controlBg, controlBorder, secondary));
+            DestinationsStack.Children.Add(BuildEmptyCard("No pinned websites yet. Enter a title and https:// URL above to pin.", controlBg, controlBorder, secondary));
         }
         else
         {

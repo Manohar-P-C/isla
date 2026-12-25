@@ -21,7 +21,6 @@
         <!-- Action Bar -->
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="4">
             <Button x:Name="RefreshButton" Click="OnActionTagClick" Content="Refresh" Style="{StaticResource IslaActionChipButtonStyle}" Tag="refresh" />
-            <Button x:Name="SampleButton" Click="OnActionTagClick" Content="Sample" Style="{StaticResource IslaActionChipButtonStyle}" Tag="write-sample" />
             <Button x:Name="WebhookButton" Click="OnActionTagClick" Content="Webhook: Off" Style="{StaticResource IslaActionChipButtonStyle}" Tag="toggle-webhook" />
             <Button x:Name="HintsButton" Click="OnActionTagClick" Content="Hints: Off" Style="{StaticResource IslaActionChipButtonStyle}" Tag="toggle-process-hints" />
         </StackPanel>

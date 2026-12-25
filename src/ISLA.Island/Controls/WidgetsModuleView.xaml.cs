@@ -99,10 +99,7 @@ public sealed partial class WidgetsModuleView : UserControl
 
         IslandThemeResources.ApplyControlButtonTheme(Toggle24HourButton, palette, isPrimary: payload.Use24HourClock);
         IslandThemeResources.ApplyControlButtonTheme(ToggleSecondsButton, palette, isPrimary: payload.ShowSeconds);
-        IslandThemeResources.ApplyControlButtonTheme(PresetNycButton, palette, isPrimary: false);
-        IslandThemeResources.ApplyControlButtonTheme(PresetLonButton, palette, isPrimary: false);
-        IslandThemeResources.ApplyControlButtonTheme(PresetTyoButton, palette, isPrimary: false);
-        IslandThemeResources.ApplyControlButtonTheme(PresetUtcButton, palette, isPrimary: false);
+        IslandThemeResources.ApplyControlButtonTheme(AddClockButton, palette, isPrimary: false);
 
         WorldClocksStack.Children.Clear();
         if (payload.WorldClocks.Count == 0)
@@ -593,5 +590,20 @@ public sealed partial class WidgetsModuleView : UserControl
     {
         string city = WeatherCityBox.Text?.Trim() ?? string.Empty;
         ActionInvoked?.Invoke(this, $"weather-city:{city}");
+    }
+
+    private void OnAddClockClick(object sender, RoutedEventArgs e)
+    {
+        string zone = ClockZoneBox.Text?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(zone))
+        {
+            return;
+        }
+
+        string label = ClockLabelBox.Text?.Trim() ?? string.Empty;
+        string spec = string.IsNullOrWhiteSpace(label) ? zone : $"{label}|{zone}";
+        ClockLabelBox.Text = string.Empty;
+        ClockZoneBox.Text = string.Empty;
+        ActionInvoked?.Invoke(this, $"clock-add:{spec}");
     }
 }

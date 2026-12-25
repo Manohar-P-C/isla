@@ -67,7 +67,7 @@ public sealed class WebDrawerModule : IIslaModule, IDisposable
             Description: "Pinned web destinations (embedded drawer or browser), app shortcuts, and reversible quick dock.",
             Glyph: "Drawer",
             DefaultOrder: 100,
-            EnabledByDefault: true);
+            EnabledByDefault: false);
 
         _snapshot = BuildSnapshot();
     }

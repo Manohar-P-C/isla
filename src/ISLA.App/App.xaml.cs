@@ -54,7 +54,6 @@ public sealed partial class App : Application, IDisposable
         services.AddIslaWindows();
         services.AddIslaModules(SynchronizationContext.Current);
         services.AddIslaIsland();
-        services.AddSingleton<IIslaModule, SampleCompanionModule>();
         services.AddSingleton<IslandSettingsCoordinator>();
         services.AddSingleton<MainWindow>();
 
@@ -82,10 +81,10 @@ public sealed partial class App : Application, IDisposable
 
         _mainWindow.ExitAppRequested += (_, _) => _ = ShutdownAndExitAsync();
 
-        bool startMinimized = Environment.GetCommandLineArgs()
-            .Any(arg => string.Equals(arg, "--minimized", StringComparison.OrdinalIgnoreCase));
+        bool openSettingsOnLaunch = Environment.GetCommandLineArgs()
+            .Any(arg => string.Equals(arg, "--settings", StringComparison.OrdinalIgnoreCase));
 
-        if (!startMinimized)
+        if (openSettingsOnLaunch)
         {
             _mainWindow.ShowAndActivate();
         }

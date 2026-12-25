@@ -126,7 +126,7 @@ public sealed partial class PhoneDeckModule : IIslaModule, ICompanionServerHandl
             Description: "Encrypted phone companion for remote media, authorized touchpad/keyboard, and confirmed file drops.",
             Glyph: "PhoneDeck",
             DefaultOrder: 80,
-            EnabledByDefault: true);
+            EnabledByDefault: false);
 
         _snapshot = BuildSnapshot();
     }

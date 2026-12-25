@@ -21,7 +21,6 @@
         <Grid Grid.Row="0" ColumnSpacing="4">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
@@ -33,15 +32,8 @@
                 Content="Pause"
                 Style="{StaticResource IslaActionChipButtonStyle}"
                 Tag="pause" />
-            <Button
-                x:Name="SampleNowButton"
-                Grid.Column="1"
-                Click="OnActionTagClick"
-                Content="Sample"
-                Style="{StaticResource IslaActionChipButtonStyle}"
-                Tag="refresh" />
 
-            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4">
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
                 <Button x:Name="Interval1sButton" Click="OnActionTagClick" Content="1s" Style="{StaticResource IslaActionChipButtonStyle}" Tag="interval:1000" />
                 <Button x:Name="Interval2sButton" Click="OnActionTagClick" Content="2s" Style="{StaticResource IslaActionChipButtonStyle}" Tag="interval:2000" />
                 <Button x:Name="Interval5sButton" Click="OnActionTagClick" Content="5s" Style="{StaticResource IslaActionChipButtonStyle}" Tag="interval:5000" />

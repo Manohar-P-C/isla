@@ -55,7 +55,7 @@ public sealed partial class GamingPerformanceModule : IIslaModule, IDisposable
             Description: "CPU, memory, DXGI/PDH GPU, ACPI thermal, DWM refresh cadence, and safe overlay boundaries.",
             Glyph: "Gaming",
             DefaultOrder: 70,
-            EnabledByDefault: true);
+            EnabledByDefault: false);
 
         _payload = CreateIdlePlaceholder();
         _snapshot = BuildSnapshot();

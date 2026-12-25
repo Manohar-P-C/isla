@@ -40,7 +40,6 @@ public sealed partial class AgentMonitorView : UserControl
         SolidColorBrush errorBrush = IslandThemeResources.ToBrush(palette.StatusError);
 
         IslandThemeResources.ApplyControlButtonTheme(RefreshButton, palette, isPrimary: false);
-        IslandThemeResources.ApplyControlButtonTheme(SampleButton, palette, isPrimary: false);
 
         WebhookButton.Content = payload.IsWebhookEnabled ? "Webhook: On" : "Webhook: Off";
         IslandThemeResources.ApplyControlButtonTheme(WebhookButton, palette, isPrimary: payload.IsWebhookEnabled);
@@ -78,7 +77,7 @@ public sealed partial class AgentMonitorView : UserControl
                 Padding = new Thickness(10, 8, 10, 8),
                 Child = new TextBlock
                 {
-                    Text = "No authorized agent statuses detected. Click 'Sample' to emit a demo file, enable Webhook, or authorize a local .json path above.",
+                    Text = "No authorized agent statuses detected. Authorize a local .json path or enable Webhook above.",
                     Foreground = secondary,
                     FontSize = 11.5,
                     TextWrapping = TextWrapping.Wrap,

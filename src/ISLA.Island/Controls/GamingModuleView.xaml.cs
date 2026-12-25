@@ -35,7 +35,6 @@ public sealed partial class GamingModuleView : UserControl
         PauseResumeButton.Content = payload.IsPaused ? "Resume" : "Pause";
         PauseResumeButton.Tag = payload.IsPaused ? "resume" : "pause";
         IslandThemeResources.ApplyControlButtonTheme(PauseResumeButton, palette, isPrimary: payload.IsPaused);
-        IslandThemeResources.ApplyControlButtonTheme(SampleNowButton, palette, isPrimary: false);
 
         IslandThemeResources.ApplyControlButtonTheme(Interval1sButton, palette, isPrimary: payload.SampleIntervalMs == 1000);
         IslandThemeResources.ApplyControlButtonTheme(Interval2sButton, palette, isPrimary: payload.SampleIntervalMs == 2000);

@@ -62,12 +62,16 @@
                     </StackPanel>
                 </Grid>
 
-                <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="4">
-                    <Button x:Name="PresetNycButton" Click="OnActionTagClick" Content="+ NYC" Style="{StaticResource IslaActionChipButtonStyle}" Tag="clock-add:New York|America/New_York" />
-                    <Button x:Name="PresetLonButton" Click="OnActionTagClick" Content="+ London" Style="{StaticResource IslaActionChipButtonStyle}" Tag="clock-add:London|Europe/London" />
-                    <Button x:Name="PresetTyoButton" Click="OnActionTagClick" Content="+ Tokyo" Style="{StaticResource IslaActionChipButtonStyle}" Tag="clock-add:Tokyo|Asia/Tokyo" />
-                    <Button x:Name="PresetUtcButton" Click="OnActionTagClick" Content="+ UTC" Style="{StaticResource IslaActionChipButtonStyle}" Tag="clock-add:UTC|UTC" />
-                </StackPanel>
+                <Grid Grid.Row="1" ColumnSpacing="4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="92" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="ClockLabelBox" Grid.Column="0" FontSize="11" GotFocus="OnInputPointerPressed" PlaceholderText="City label" />
+                    <TextBox x:Name="ClockZoneBox" Grid.Column="1" FontSize="11" GotFocus="OnInputPointerPressed" PlaceholderText="Time zone (e.g. Asia/Tokyo)" />
+                    <Button x:Name="AddClockButton" Grid.Column="2" Click="OnAddClockClick" Content="+ Add" Style="{StaticResource IslaActionChipButtonStyle}" />
+                </Grid>
 
                 <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="WorldClocksStack" Spacing="4" />

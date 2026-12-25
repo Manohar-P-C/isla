@@ -76,7 +76,7 @@ public sealed partial class AgentMonitorModule : IIslaModule, IDisposable
             Description: "Monitors authorized local agent JSON files, loopback webhook reports, and opt-in process hints.",
             Glyph: "Agents",
             DefaultOrder: 90,
-            EnabledByDefault: true);
+            EnabledByDefault: false);
 
         _snapshot = BuildSnapshot();
     }
@@ -649,9 +649,7 @@ public sealed partial class AgentMonitorModule : IIslaModule, IDisposable
                 ModuleId,
                 Descriptor.DisplayName,
                 "No authorized agent updates yet",
-                "Drop JSON files in ISLA\\agents, enable loopback webhook, or click Sample.",
-                actionId: WriteSampleActionId,
-                actionLabel: "Write Sample") with
+                "Drop status .json files into ISLA\\agents or enable the loopback webhook.") with
             {
                 CompactText = compactLabel,
                 DetailModel = payload,
@@ -666,9 +664,7 @@ public sealed partial class AgentMonitorModule : IIslaModule, IDisposable
             string.Create(CultureInfo.InvariantCulture, $"{top.AgentName} · {top.RunState}"),
             string.Create(CultureInfo.InvariantCulture, $"{top.SourceLabel} · {top.FreshnessText}"),
             primaryActionId: RefreshActionId,
-            primaryActionLabel: "Refresh",
-            secondaryActionId: WriteSampleActionId,
-            secondaryActionLabel: "Write Sample") with
+            primaryActionLabel: "Refresh") with
         {
             DetailModel = payload,
         };
